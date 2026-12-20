@@ -7,6 +7,10 @@
   @see http://dxgettext.po.dk/
 -------------------------------------------------------------------------------}
 unit gnugettext;
+
+{$IFDEF ANDROID}
+{$I gnugettext_android.inc}
+{$ELSE}
 (**************************************************************)
 (*                                                            *)
 (*  (C) Copyright by Lars B. Dybdahl and others               *)
@@ -6623,5 +6627,6 @@ finalization
   FreeAndNil (HookShortCutToText);
 {$endif dx_German_Delphi_fix}
 
+{$ENDIF}
 end.
 
