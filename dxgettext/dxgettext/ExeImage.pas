@@ -5,7 +5,7 @@ unit ExeImage;
 interface
 
 uses
-  TypInfo, Classes, SysUtils, Windows, Vcl.Graphics, RXTypes;
+  TypInfo, Classes, SysUtils, Windows, Graphics, RXTypes;
 
 type
 
@@ -262,7 +262,7 @@ begin
     FFileBase := MapViewOfFile(FFileMapping, FILE_MAP_READ, 0, 0, 0);
   if FFileBase = nil then ExeError('MapViewOfFile failed');
     FDosHeader := PIMAGE_DOS_HEADER(FFileBase);
-  if not FDosHeader.e_magic = IMAGE_DOS_SIGNATURE then
+  if FDosHeader.e_magic <> IMAGE_DOS_SIGNATURE then
     ExeError('unrecognized file format');
   FNTHeader := PIMAGE_NT_HEADERS(Longint(FDosHeader) + FDosHeader.e_lfanew);
   if IsBadReadPtr(FNTHeader, sizeof(IMAGE_NT_HEADERS)) or
@@ -284,14 +284,26 @@ end;
 function TExeImage.GetSectionHdr(const SectionName: string;
   var Header: PIMAGE_SECTION_HEADER): Boolean;
 var
-  I: Integer;
+  I, J: Integer;
+  HeaderName: string;
 begin
-  Header := PIMAGE_SECTION_HEADER(FNTHeader);
-  Inc(PIMAGE_NT_HEADERS(Header));
+  // The section headers follow the optional header, which is larger in a 64 bit exe (PE32+)
+  Header := PIMAGE_SECTION_HEADER(PAnsiChar(@FNTHeader.OptionalHeader)
+    + FNTHeader.FileHeader.SizeOfOptionalHeader);
   Result := True;
   for I := 0 to FNTHeader.FileHeader.NumberOfSections - 1 do
   begin
-    if Strlicomp(Header.Name, PChar(SectionName), IMAGE_SIZEOF_SHORT_NAME) = 0 then Exit;
+    // Header.Name holds up to 8 bytes (Byte or AnsiChar, depending on the Delphi version),
+    // followed by #0 if shorter. It must not be compared with a PChar, which points to 16 bit
+    // characters from Delphi 2009 on.
+    HeaderName := '';
+    J := 0;
+    while (J < IMAGE_SIZEOF_SHORT_NAME) and (Ord(Header.Name[J]) <> 0) do
+    begin
+      HeaderName := HeaderName + Char(Ord(Header.Name[J]));
+      Inc(J);
+    end;
+    if SameText(HeaderName, SectionName) then Exit;
     Inc(Header);
   end;
   Result := False;

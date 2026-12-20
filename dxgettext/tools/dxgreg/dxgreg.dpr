@@ -3,6 +3,7 @@ program dxgreg;
 uses
   gnugettext in '..\..\sample\gnugettext.pas',
   Windows,
+  ShellAPI,
   Registry,
   SysUtils,
   Classes,
@@ -10,9 +11,16 @@ uses
 
 {$R dxgreg.res}
 {$R icons.res}
+// the manifest (asInvoker), see dxgreg_manifest.rc
+{$R dxgreg_manifest.res}
 
 var
   apppath:string;
+  // the parameters
+  ResetUserOnly:boolean = False;
+  UninstallOnly:boolean = False;
+  Elevated:boolean = False;
+  TestRegistry:string = '';
 
 function RegOpenC (reg:TRegistry;subkey:string):boolean;
 begin
@@ -110,6 +118,7 @@ begin
     UnInstallExt ('.exe');
     UnInstallExt ('.dll');
     UnInstallExt ('.ocx');
+    UnInstallExt ('.bpl');
     UnInstallFileType ('Folder');
   finally
     FreeAndNil (reg);
@@ -224,19 +233,163 @@ begin
   end;
 end;
 
+procedure ParseParams;
+// --reset-user: only removes the current user's own choices for .po and .mo files
+// --uninstall: only removes the integration
+// --elevated: this is the elevated instance that RunElevated started
+// --test-registry=<key>: for tests only, uses HKEY_CURRENT_USER\<key>\Classes as
+//   HKEY_CLASSES_ROOT and HKEY_CURRENT_USER\<key>\User as HKEY_CURRENT_USER, does not elevate and
+//   shows no message boxes (the exit code is 1 after an error)
+var
+  i:integer;
+  s:string;
+begin
+  for i:=1 to ParamCount do begin
+    s:=ParamStr(i);
+    if s='--reset-user' then
+      ResetUserOnly:=True
+    else if s='--uninstall' then
+      UninstallOnly:=True
+    else if s='--elevated' then
+      Elevated:=True
+    else if copy(s,1,16)='--test-registry=' then begin
+      // an empty key would mean the real registry
+      if copy(s,17,maxint)='' then
+        raise Exception.Create(_('--test-registry= needs a registry key.'));
+      TestRegistry:=copy(s,17,maxint);
+    end else
+      raise Exception.Create(Format(_('Unknown parameter %s.'),[s]));
+  end;
+  if ResetUserOnly and UninstallOnly then
+    raise Exception.Create(_('--reset-user and --uninstall cannot be combined.'));
+end;
+
+function IsElevated:boolean;
+// True if the process runs elevated, or on a Windows without UAC (before Vista), where
+// GetTokenInformation does not know TokenElevation
+var
+  Token:THandle;
+  Elevation:DWORD;
+  Len:DWORD;
+begin
+  Result:=True;
+  if not OpenProcessToken(GetCurrentProcess,TOKEN_QUERY,Token) then
+    exit;
+  try
+    if GetTokenInformation(Token,TokenElevation,@Elevation,SizeOf(Elevation),Len) then
+      Result:=Elevation<>0;
+  finally
+    CloseHandle(Token);
+  end;
+end;
+
+function RunElevated:integer;
+// Starts this program again elevated, with the same parameters and --elevated, waits for it and
+// returns its exit code. Writing to HKEY_CLASSES_ROOT needs administrator rights, since most of
+// the keys there are in HKEY_LOCAL_MACHINE\Software\Classes.
+var
+  sei:TShellExecuteInfoW;
+  Params:string;
+  i:integer;
+  Code, Error:DWORD;
+begin
+  Params:='';
+  for i:=1 to ParamCount do
+    Params:=Params+'"'+ParamStr(i)+'" ';
+  Params:=Params+'--elevated';
+  FillChar(sei,SizeOf(sei),0);
+  sei.cbSize:=SizeOf(sei);
+  sei.fMask:=SEE_MASK_NOCLOSEPROCESS;
+  sei.lpVerb:='runas';
+  sei.lpFile:=PWideChar(ParamStr(0));
+  sei.lpParameters:=PWideChar(Params);
+  sei.nShow:=SW_SHOWNORMAL;
+  if not ShellExecuteExW(@sei) then begin
+    // e.g. the user refused the elevation (ERROR_CANCELLED); read the error before _(), whose
+    // first call loads the translation and can change it
+    Error:=GetLastError;
+    raise Exception.Create(Format(
+      _('Changing the desktop integration needs administrator rights: %s'),
+      [SysErrorMessage(Error)]));
+  end;
+  try
+    WaitForSingleObject(sei.hProcess,INFINITE);
+    if not GetExitCodeProcess(sei.hProcess,Code) then
+      Code:=1;
+  finally
+    CloseHandle(sei.hProcess);
+  end;
+  Result:=Code;
+end;
+
+procedure UseTestRegistry(const Key:string);
+// Maps HKEY_CLASSES_ROOT and HKEY_CURRENT_USER of this process to subkeys of
+// HKEY_CURRENT_USER\<Key>, see --test-registry.
+var
+  ClassesKey, UserKey:HKEY;
+
+  procedure Check(Res:Longint;const What:string);
+  begin
+    // for tests only, so not translated
+    if Res<>ERROR_SUCCESS then
+      raise Exception.Create(What+': '+SysErrorMessage(Res));
+  end;
+
+begin
+  Check(RegCreateKeyEx(HKEY_CURRENT_USER,PChar(Key+'\Classes'),0,nil,0,KEY_ALL_ACCESS,nil,
+    ClassesKey,nil),'HKEY_CURRENT_USER\'+Key+'\Classes');
+  try
+    Check(RegCreateKeyEx(HKEY_CURRENT_USER,PChar(Key+'\User'),0,nil,0,KEY_ALL_ACCESS,nil,UserKey,
+      nil),'HKEY_CURRENT_USER\'+Key+'\User');
+    try
+      // the system keeps its own handles, so these can be closed afterwards
+      Check(RegOverridePredefKey(HKEY_CLASSES_ROOT,ClassesKey),
+        'RegOverridePredefKey(HKEY_CLASSES_ROOT)');
+      Check(RegOverridePredefKey(HKEY_CURRENT_USER,UserKey),
+        'RegOverridePredefKey(HKEY_CURRENT_USER)');
+    finally
+      RegCloseKey(UserKey);
+    end;
+  finally
+    RegCloseKey(ClassesKey);
+  end;
+end;
+
+procedure ShowMessageBox(const Text:string;Flags:UINT);
+begin
+  if TestRegistry='' then
+    MessageBoxW(0,PWideChar(Text),PWideChar(Format(_('GNU gettext %s'),[version])),Flags);
+end;
+
 begin
   TextDomain ('dxgettext');
   AddDomainForResourceString('delphi');
   apppath:=extractfilepath(paramstr(0));
 
-  if (paramcount=1) and (paramstr(1)='--reset-user') then begin
-    ResetUser;
-  end else begin
-    UnInstall;
-    if (ParamCount<>1) or (paramstr(1)<>'--uninstall') then begin
-      Install;
-      MessageBoxW(0,PWideChar(_('The applications have now been integrated into your desktop.')),
-                    PWideChar(Format(_('GNU gettext %s'),[version])),MB_OK);
+  try
+    ParseParams;
+    if TestRegistry<>'' then
+      UseTestRegistry(TestRegistry)
+    else if not ResetUserOnly and not Elevated and not IsElevated then begin
+      // Before, it raised an exception at the first key in HKEY_LOCAL_MACHINE\Software\Classes,
+      // e.g. when started from the start menu as a normal user.
+      ExitCode:=RunElevated;
+      exit;
+    end;
+
+    if ResetUserOnly then begin
+      ResetUser;
+    end else begin
+      UnInstall;
+      if not UninstallOnly then begin
+        Install;
+        ShowMessageBox(_('The applications have now been integrated into your desktop.'),MB_OK);
+      end;
+    end;
+  except
+    on e:Exception do begin
+      ExitCode:=1;
+      ShowMessageBox(e.Message,MB_OK or MB_ICONERROR);
     end;
   end;
 end.

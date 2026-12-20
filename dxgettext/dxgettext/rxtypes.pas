@@ -100,7 +100,8 @@ type
 
   PIMAGE_SECTION_HEADER = ^IMAGE_SECTION_HEADER;
   IMAGE_SECTION_HEADER = packed record
-    Name            : packed array [0..IMAGE_SIZEOF_SHORT_NAME-1] of Char;
+    // AnsiChar: the record is 40 bytes in the file, Char has 2 bytes from Delphi 2009 on
+    Name            : packed array [0..IMAGE_SIZEOF_SHORT_NAME-1] of AnsiChar;
     PhysicalAddress : DWORD; // or VirtualSize (union);
     VirtualAddress  : DWORD;
     SizeOfRawData   : DWORD;

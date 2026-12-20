@@ -12,120 +12,94 @@ unit consoleoutput;
 
 interface
 
-// This writes to standard console output.
-// On Linux system.write() will be used.
-// On Windows,
-//    in default console mode, the Windows API WriteConsoleW will be used (unicode)
-//    when output is piped or redirected, normal system.write is used (otherwise no output is generated)
-procedure Write   (const ws:string);
+///<summary>
+/// Writes a text to the standard output. If that is a console, the text is written with
+/// WriteConsoleW, so that translated messages show all their characters (only with Delphi 2009
+/// and later, whose strings are Unicode). If it is redirected to a file or a pipe, System.Write
+/// writes it in the ANSI code page.
+/// @param ws is the text to write </summary>
+procedure Write (const ws:string);
+
+///<summary>
+/// Writes a text and a line break to the standard output, see Write.
+/// @param ws is the text to write, '' for only the line break </summary>
 procedure Writeln (const ws:string='');
+
 
 
 implementation
 
 {$ifdef MSWINDOWS}
 uses
-  windows, sysutils,
-  gnugettext;
-{$endif}
+  windows;
 
-{$ifdef MSWINDOWS}
-procedure Write(const ws:string);
 var
-  hOut: THandle;
-  charsWritten: DWORD;
-  fileType: DWORD;
-  isConsole: Boolean;
+  // the standard output handle, determined at the first call
+  StdOut: THandle = 0;
+  StdOutChecked: Boolean = False;
+  // whether the standard output may be a console: GetConsoleMode succeeds, or it is a character
+  // device (GetConsoleMode needs read access, which a console handle opened for writing only
+  // lacks). NUL is a character device too, but WriteConsoleW fails on it.
+  StdOutMayBeConsole: Boolean = False;
+
+{$ifdef UNICODE}
+function WriteToConsole(const ws:string):Integer;
+// Writes ws with WriteConsoleW, also if that takes several calls, and returns the number of
+// characters written, which is less than Length(ws) if it failed.
+var
+  p: PWideChar;
+  Rest, Written: DWORD;
 begin
-  hOut := GetStdHandle( STD_OUTPUT_HANDLE );
-  if hOut = INVALID_HANDLE_VALUE then Exit;
-
-  // Check if current standard-output is a console
-  fileType := GetFileType( hOut );
-  if (fileType = FILE_TYPE_CHAR) then
-    isConsole := GetConsoleMode(hOut, charsWritten)
-  else
-    isConsole := False;
-
-  if isConsole then
-  begin
-    // Direct UTF-16 output
-    Windows.WriteConsoleW(hOut, PWideChar(ws), Length(ws), charsWritten, nil);
-  end
-  else
-  begin
-    // Fallback for redirected/piped output
-    System.Write(ws);
+  Result := 0;
+  p := PWideChar(ws);
+  Rest := Length(ws);
+  while Rest > 0 do begin
+    if not WriteConsoleW(StdOut, p, Rest, Written, nil) or (Written = 0) then
+      Exit;
+    Inc(p, Written);
+    Dec(Rest, Written);
+    Inc(Result, Written);
   end;
 end;
+{$endif}
 
-//function ConWriteW(con:THandle;const outstr:String):Boolean;
-//var
-//  len,written:Cardinal;
-//begin
-//  len:=length(outstr);
-//  if len>0 then
-//    WriteConsoleW(con, PWideChar(@outstr[1]), len, written, nil);
-//  result:=written=len;
-//end;
-//
-//function ConWriteA(con:THandle;const outstr:Ansistring):Boolean;
-//var
-//  len,written:Cardinal;
-//begin
-//  len:=length(outstr);
-//  if len>0 then
-//  WriteConsole(con, PChar(@outstr[1]), len, written, nil);
-//  result:=written=len;
-//end;
-//
-//var
-//  output: THandle;  //cache handle
-//
-//procedure Write(const ws:string);
-//var
-//  lang:string;
-//  success:boolean;
-//begin
-//  lang:=lowercase(GetCurrentLocaleName);
-//  if (lang='') or (lang='c') or (lang='en') then begin
-//    system.write (ws);
-//  end
-//  else if (output = 0) then
-//  begin
-//    success:=false;
-//    // First, try Unicode output to screen
-//    output := CreateFileW('CONOUT$', GENERIC_READ or GENERIC_WRITE, FILE_SHARE_WRITE, nil, OPEN_EXISTING, 0, 0);
-//    if output = INVALID_HANDLE_VALUE then CloseHandle(output);
-//    if output <> INVALID_HANDLE_VALUE then
-//    //try
-//      success:=ConWriteW(output, ws);
-//    //finally
-//      //CloseHandle(output);
-//    //end;
-//    if not success then begin
-//      output := CreateFile('CONOUT$', GENERIC_READ or GENERIC_WRITE, FILE_SHARE_WRITE, nil, OPEN_EXISTING, 0, 0);
-//      if output <> INVALID_HANDLE_VALUE then
-//      if output = INVALID_HANDLE_VALUE then CloseHandle(output);
-//      //try
-//        success:=ConWriteW(output, ws);
-//      //finally
-//        //CloseHandle(output);
-//      //end;
-//    end;
-//    if not success then begin
-//      // Output failed or not implemented - using writeln() instead
-//      system.write (ws);
-//    end;
-//  end
-//  else
-//  begin
-//    success:=ConWriteW(output, ws);
-//    if not success then
-//      // Output failed or not implemented - using writeln() instead
-//      system.write (ws);
-//  end;
-//end;
+procedure Write(const ws:string);
+var
+  Mode: DWORD;
+{$ifdef UNICODE}
+  Done: Integer;
+{$endif}
+begin
+  if not StdOutChecked then begin
+    StdOut := GetStdHandle(STD_OUTPUT_HANDLE);
+    // Before, any language but English was written to CONOUT$, the console window itself, so
+    // "dxgettext ... > log.txt" left the file empty. Now only a standard output that is a console
+    // gets WriteConsoleW.
+    StdOutMayBeConsole := (StdOut <> 0) and (StdOut <> INVALID_HANDLE_VALUE)
+      and (GetConsoleMode(StdOut, Mode) or (GetFileType(StdOut) = FILE_TYPE_CHAR));
+    StdOutChecked := True;
+  end;
+{$ifdef UNICODE}
+  if StdOutMayBeConsole then begin
+    Done := WriteToConsole(ws);
+    if Done = Length(ws) then
+      Exit;
+    if Done = 0 then
+      // not a console, e.g. NUL: do not try again
+      StdOutMayBeConsole := False;
+    // the rest as for a redirected standard output
+    System.Write(Copy(ws, Done + 1, MaxInt));
+    Exit;
+  end;
+{$endif}
+  // redirected to a file or a pipe
+  System.Write(ws);
+end;
+{$else}
+procedure Write(const ws:string);
+begin
+  System.Write(ws);
+end;
 {$endif}
 
 procedure Writeln (const ws:string='');

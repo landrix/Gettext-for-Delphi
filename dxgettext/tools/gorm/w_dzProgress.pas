@@ -27,7 +27,7 @@ uses
   StdCtrls,
   ComCtrls,
   gnugettext,
-  System.UITypes;
+  System.UITypes; // If you get a compile error here, add System.UITypes=Types to the project's unit aliases.
 
 type
   EdzProgress = class(Exception);

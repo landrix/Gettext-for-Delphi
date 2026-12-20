@@ -6,7 +6,7 @@ interface
 
 uses
   SysUtils,
-  System.JSON,
+  System.JSON, // If you get a compile error here, add System.JSON=DBXJSON to the project's unit aliases.
   IdHttp; // Indy
 
 type

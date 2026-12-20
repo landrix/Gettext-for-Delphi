@@ -181,6 +181,7 @@
         <DCCReference Include="PoDiffHtml.pas"/>
         <DCCReference Include="..\..\dxgettext\u_dzQuicksort.pas"/>
         <DCCReference Include="..\..\dxgettext\xgettexttools.pas"/>
+        <DCCReference Include="u_PluralForms.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

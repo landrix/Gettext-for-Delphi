@@ -22,6 +22,10 @@ uses
 {$R *.res}
 
 begin
+  // Use the first language of the user's Windows language list that has a translation, or
+  // English, the language of the texts in the source code, instead of the Regional format.
+  UseWindowsLanguageList('en');
+
   // This is the list of ignores for this project. The list of
   // ignores has to come before the first call to TranslateComponent().
   TP_GlobalIgnoreClass(TFont);

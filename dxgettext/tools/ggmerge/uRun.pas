@@ -4,7 +4,8 @@ interface
 
 uses
   Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms,
-  Dialogs, StdCtrls, XPMan, ExtCtrls, StrUtils, Vcl.Mask, System.UITypes;
+  Dialogs, StdCtrls, XPMan, ExtCtrls, StrUtils, Mask,
+  System.UITypes; // If you get a compile error here, add System.UITypes=Types to the project's unit aliases.
 
 type
   TFormRun = class(TForm)

@@ -50,6 +50,7 @@ end;
 
 procedure Tmsgmkignoreengine.Execute;
 var
+  i:integer;
   infile:TextFile;
   pop:TPoParser;
   po:TPoEntry;
@@ -89,6 +90,11 @@ begin
       if po=nil then
         break;
       HandleEntry (outfile,po);
+    end;
+    // the obsolete entries unchanged at the end, as GNU gettext writes them
+    for i:=0 to pop.ObsoleteEntries.Count-1 do begin
+      StreamWriteln (outfile,pop.ObsoleteEntries[i]);
+      StreamWriteln (outfile);
     end;
 
     FormatOutputWithMsgCat( outfile);

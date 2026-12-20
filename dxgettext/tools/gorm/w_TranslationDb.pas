@@ -23,7 +23,8 @@ uses
   ActnList,
   StdCtrls,
   u_TranslationRepository,
-  System.UITypes, System.Actions;
+  System.UITypes, // If you get a compile error here, add System.UITypes=Types to the project's unit aliases.
+  System.Actions; // If you get a compile error here, add System.Actions=ActnList to the project's unit aliases.
 
 type
   Tf_TranslationDb = class(TForm)

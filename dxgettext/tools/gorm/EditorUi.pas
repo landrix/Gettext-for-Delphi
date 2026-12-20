@@ -56,11 +56,12 @@ uses
   TranslationsMemory,
   ComCtrls,
   ToolWin,
-  System.ImageList,
-  System.Actions,
-  Vcl.Mask,
-  System.Types,
-  System.UITypes;
+  System.ImageList, // If you get a compile error here, add System.ImageList=ImgList to the project's unit aliases.
+  System.Actions, // If you get a compile error here, add System.Actions=ActnList to the project's unit aliases.
+  Mask,
+  Types,
+  System.UITypes, // If you get a compile error here, add System.UITypes=Types to the project's unit aliases.
+  u_PluralForms;
 
 const
   strIgnore = 'ignore';
@@ -351,6 +352,63 @@ type
 
     FIngoreImportFilename: string; // stores the filename to import ignore labels from
     FDropfilesActivator: TObject;
+    FSavedState: TMemoryStream; // the entries as they were loaded or last saved, see IsModified
+    FPluralForms: TPluralForms; // from the Plural-Forms line of the header, see UpdatePluralForms
+    FPluralFormIndex: Integer; // the plural form of CurrentItem shown in MemoMsgStr
+    TabControlPluralForms: TTabControl; // one tab per plural form, shown for plural entries
+    FSuppressTabChar: Boolean; // MemoMsgStrKeyDown switched the plural form with Ctrl+Tab
+    FMsgCatWarned: Boolean; // FormatSavedFile has shown its warning
+    ///<summary>
+    /// After a file was saved: formats it with GNU msgcat if the setting "Use gettext default
+    /// formatting" is on. If msgcat.exe cannot be found or fails, the file stays as it was
+    /// saved, and a warning says so, once per session. </summary>
+    procedure FormatSavedFile(const _Filename: string);
+
+    ///<summary>
+    /// Reads the plural forms from the header. If the header has no Plural-Forms line, the
+    /// file has entries with plural forms and its language is known, the line is added (from
+    /// TryGetPluralFormsForLanguage). </summary>
+    procedure UpdatePluralForms;
+    ///<summary>
+    /// @returns the number of plural forms to edit for an entry: nplurals, at least 2 if it is
+    ///          not known, and at least as many as the entry has </summary>
+    function PluralFormCount(_Item: TPoEntry): Integer;
+    ///<summary>
+    /// @returns the original text for a plural form: the singular for form 0 if that form is
+    ///          used only for the number 1 (or nothing is known about the forms), otherwise
+    ///          the plural </summary>
+    function MsgIdForPluralForm(_Item: TPoEntry; _Index: Integer): string;
+    ///<summary>
+    /// Stores the text of MemoMsgStr as the translation of CurrentItem (for a plural entry,
+    /// of the plural form shown).
+    /// @returns True if the translation changed </summary>
+    function StoreMemoMsgStr: Boolean;
+    procedure TabControlPluralFormsChange(Sender: TObject);
+    ///<summary>
+    /// Gives the language of the file from its header. If there is none, asks whether to set it
+    /// now and opens the header dialog, until there is a language or the user cancels.
+    /// @param Code returns the language code
+    /// @returns True if there is a language, False if the user cancelled </summary>
+    function EnsureLanguage(out _Code: string): Boolean;
+    procedure MemoMsgStrKeyPress(Sender: TObject; var Key: Char);
+
+    ///<summary>
+    /// Writes all entries, the obsolete ones included, to a stream, in an order that only
+    /// depends on their content. </summary>
+    procedure WriteItemsState(_Stream: TStream);
+    ///<summary>
+    /// Remembers the entries as they are now, as the state of the file on disk. Called after
+    /// loading and saving the file. </summary>
+    procedure RememberSavedState;
+    ///<summary>
+    /// @returns True if the entries differ from those that were loaded or last saved </summary>
+    function IsModified: Boolean;
+    ///<summary>
+    /// Asks whether to save if the current file has unsaved changes, and saves it if the user
+    /// answers Yes. Called before the file is closed or another one is loaded.
+    /// @returns True if the caller may go on (no changes, saved, or answered No), False if the
+    ///          user cancelled </summary>
+    function QuerySaveChanges: Boolean;
 
     procedure ExecuteFilter;
     procedure CloseGuiItem;
@@ -383,6 +441,20 @@ type
 
     // this procedures handles
     procedure SpecCharsKeyDown(Sender: TObject; var Key: Char);
+    ///<summary>
+    /// Inserts the character of a cell of the special characters grid into the translation
+    /// and closes the grid's form. A cell out of range or empty inserts nothing.
+    /// @param Grid is the grid
+    /// @param Col is the column of the cell, -1 for none
+    /// @param Row is the row of the cell, -1 for none </summary>
+    procedure InsertSpecChar(_Grid: TStringGrid; _Col, _Row: Integer);
+    procedure SpecCharsDrawCell(Sender: TObject; ACol, ARow: Integer; Rect: TRect; State: TGridDrawState);
+    procedure SpecCharsDeactivate(Sender: TObject);
+    procedure SpecCharsClose(Sender: TObject; var Action: TCloseAction);
+    ///<summary>
+    /// Closes the form of the special characters once; it frees itself (SpecCharsClose). Hiding
+    /// it deactivates it, which must not close it a second time. </summary>
+    procedure CloseSpecChars(_Form: TForm);
     procedure SpecCharsClick( Sender: TObject; Button: TMouseButton;
                               Shift: TShiftState; X, Y: Integer);
     procedure RemoveFuzzyFromEmtpyTranslations;
@@ -635,19 +707,22 @@ end;
 procedure TFormEditor.FileSave;
 var poe : TPOEntry;
     timestamp : TDateTime;
+    lCode: string;
 begin
+  if CurrentFilename = '' then
+    raise Exception.Create(_('No file is currently open.'));
+  // before the hourglass, since it may ask; EAbort also stops the caller, e.g. closing Gorm
+  // after "Do you want to save?"
+  if not EnsureLanguage(lCode) then
+    Abort;
   Screen.Cursor := crHourGlass;
   try
     TheStatusBar.SimpleText := _('Saving file...');
-    if CurrentFilename = '' then
-      raise Exception.Create(_('No file is currently open.'));
-    if (Items.Language_New = '')  then
-    begin
-      raise Exception.Create(_('The language of this po file is unknown, please edit the header first to provide it.'));
-    end;
     items.SaveToFile( CurrentFilename,
-                      GetSettingUseGetTextDefaultFormatting,
+                      False,
                       GetSettingSaveWrapAfter);
+    RememberSavedState;
+    FormatSavedFile(CurrentFilename);
     TheStatusBar.SimpleText := '';
 
     // by VGL: Write all translations to translations memory file
@@ -678,23 +753,60 @@ begin
   end;
 end;
 
+procedure TFormEditor.WriteItemsState(_Stream: TStream);
+var
+  item: TPoEntry;
+  i: integer;
+begin
+  item := Items.FindFirst;
+  while item <> nil do begin
+    item.WriteToStream(_Stream);
+    item := Items.FindNext(item);
+  end;
+  for i := 0 to Items.ObsoleteEntries.Count - 1 do
+    StreamWriteln(_Stream, Items.ObsoleteEntries[i]);
+end;
+
+procedure TFormEditor.RememberSavedState;
+begin
+  FSavedState.Clear;
+  WriteItemsState(FSavedState);
+end;
+
+function TFormEditor.IsModified: Boolean;
+var
+  Current: TMemoryStream;
+begin
+  Current := TMemoryStream.Create;
+  try
+    WriteItemsState(Current);
+    Result := (Current.Size <> FSavedState.Size)
+      or not CompareMem(Current.Memory, FSavedState.Memory, Current.Size);
+  finally
+    FreeAndNil(Current);
+  end;
+end;
+
+function TFormEditor.QuerySaveChanges: Boolean;
+begin
+  CloseGuiItem;
+  Result := True;
+  if (CurrentFilename = '') or not IsModified then
+    exit;
+  case MessageDlg(Format(_('You have unsaved changes in file'#13#10'%s.'#13#10'Do you want to save?'),
+    [CurrentFilename]), mtConfirmation, [mbYes, mbNo, mbCancel], 0, mbCancel) of
+    mrYes:
+      FileSave;
+    mrNo:
+      ;
+  else
+    Result := False;
+  end;
+end;
+
 procedure TFormEditor.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
 begin
-  if CurrentFilename = '' then begin
-    CanClose := True;
-  end else begin
-    CanClose := False;
-    CloseGuiItem;
-    case MessageDlg(_('Do you want to save?'), mtConfirmation, [mbYes, mbNo, mbCancel], 0, mbCancel) of
-      mrCancel: ;
-      mrYes: begin
-          FileSave;
-          CanClose := True;
-        end;
-      mrNo:
-        CanClose := True;
-    end;
-  end;
+  CanClose := QuerySaveChanges;
 end;
 
 procedure TFormEditor.AddOpenMRU(AIndex: Integer);
@@ -761,6 +873,18 @@ begin
   FTextSearchWhere := [swMsgId, swMsgStr];
 
   items := TPoEntryList.Create;
+  FSavedState := TMemoryStream.Create;
+  FPluralForms := TPluralForms.Create;
+  TabControlPluralForms := TTabControl.Create(Self);
+  TabControlPluralForms.Parent := PanelTranslation;
+  TabControlPluralForms.Align := alTop;
+  // below the panel with the label and the buttons
+  TabControlPluralForms.Top := Panel9.Top + Panel9.Height + 1;
+  TabControlPluralForms.Height := 24;
+  TabControlPluralForms.TabStop := False;
+  TabControlPluralForms.Visible := False;
+  TabControlPluralForms.OnChange := TabControlPluralFormsChange;
+  MemoMsgStr.OnKeyPress := MemoMsgStrKeyPress;
 
   Rows := TStringList.Create;
   Rows.Sorted := True;
@@ -807,6 +931,8 @@ begin
   FreeAndNil(Labels);
   FreeAndNil(Rows);
   FreeAndNil(Items);
+  FreeAndNil(FSavedState);
+  FreeAndNil(FPluralForms);
   FreeAndNil(FOpenMRU);
 end;
 
@@ -826,6 +952,11 @@ begin
   end;
   if (ssAlt in Shift) and (Key = Ord('C')) then begin
     ButtonCopyMsgId2MsgStr.Click;
+  end;
+  // F7: the special characters (named in the button's hint); only while an entry is open
+  if (Key = VK_F7) and (Shift = []) and PanelDetails.Enabled and btSpecChars.Visible then begin
+    Key := 0;
+    btSpecChars.Click;
   end;
 end;
 
@@ -1308,6 +1439,8 @@ var
   Trans: string;
   SuggCount : Integer;
   suggList : TStringList;
+  i: Integer;
+  Examples: string;
 
 begin
   CurrentItemRow := Grid.Row - 1;
@@ -1315,10 +1448,36 @@ begin
     Exit;
 
   CurrentItem := Rows.Objects[CurrentItemRow] as TPoEntry;
-  MemoMsgId.Lines.Text := FormatMsgIdForDisplay(CurrentItem.MsgId);
-  MemoMsgStr.Lines.Text := CurrentItem.MsgStr;
+  if CurrentItem.IsPluralForm then begin
+    MemoMsgId.Lines.Text := _('Singular:') + ' ' + FormatMsgIdForDisplay(GetPluralPart(CurrentItem.MsgId, 0))
+      + sLineBreak + _('Plural:') + ' ' + FormatMsgIdForDisplay(GetPluralPart(CurrentItem.MsgId, 1));
+    TabControlPluralForms.Tabs.BeginUpdate;
+    try
+      TabControlPluralForms.Tabs.Clear;
+      for i := 0 to PluralFormCount(CurrentItem) - 1 do begin
+        Examples := FPluralForms.Examples(i);
+        if Examples <> '' then
+          TabControlPluralForms.Tabs.Add(Format('[%d] %s', [i, Examples]))
+        else
+          TabControlPluralForms.Tabs.Add(Format('msgstr[%d]', [i]));
+      end;
+    finally
+      TabControlPluralForms.Tabs.EndUpdate;
+    end;
+    TabControlPluralForms.TabIndex := 0;
+    TabControlPluralForms.Visible := True;
+    // before the memo's OnChange stores the text
+    FPluralFormIndex := 0;
+    MemoMsgStr.Lines.Text := GetPluralPart(CurrentItem.MsgStr, 0);
+  end else begin
+    TabControlPluralForms.Visible := False;
+    FPluralFormIndex := 0;
+    MemoMsgId.Lines.Text := FormatMsgIdForDisplay(CurrentItem.MsgId);
+    MemoMsgStr.Lines.Text := CurrentItem.MsgStr;
+  end;
   listAutoTranslation.Items.Clear;
-  if Assigned(Translator) then begin
+  // the translators and the memory work with texts without plural forms
+  if Assigned(Translator) and not CurrentItem.IsPluralForm then begin
     case Translator.Translate(CurrentItem.MsgId, Trans) of
       trOK: begin
           listAutoTranslation.Items.Add(Trans);
@@ -1340,20 +1499,13 @@ begin
   PanelDetails.Enabled := True;
   MemoMsgStr.Color := clWindow;
 
-  if CurrentItem.IsPluralForm then begin
-    MemoMsgId.Lines.Text := _('This is a plural form');
-    MemoMsgStr.Color := clBtnFace;
-    CurrentItem := nil;
-    PanelDetails.Enabled := False;
-  end;
-
   UpdateWarnings;
 
   // by VGL: Searches for suitable translation suggestions in memory
   if GetSettingTranslationMemory AND (NOT Assigned(Translator))
     then begin
       listAutoTranslation.Items.Clear;
-      if Assigned(CurrentItem) then begin
+      if Assigned(CurrentItem) and not CurrentItem.IsPluralForm then begin
         suggList := trMem.FindSuggestions(CurrentItem.MsgId);
         listAutoTranslation.Visible := false;
         lblParallelLanguageTranslation.Visible := false;
@@ -1618,8 +1770,9 @@ end;
 procedure TFormEditor.UpdateGridRow(Row: Integer; item: TPoEntry);
 begin
   Grid.Cells[0, Row] := GetStatusStr(item);
-  Grid.Cells[1, Row] := item.MsgId;
-  Grid.Cells[2, Row] := item.MsgStr;
+  // the singular and the plural, and the forms of the translation, separated by ' | '
+  Grid.Cells[1, Row] := StringReplace(item.MsgId, PluralSplitter, ' | ', [rfReplaceAll]);
+  Grid.Cells[2, Row] := StringReplace(item.MsgStr, PluralSplitter, ' | ', [rfReplaceAll]);
 end;
 
 procedure TFormEditor.act_LabelsApplyWarningExecute(Sender: TObject);
@@ -1676,7 +1829,7 @@ end;
 procedure TFormEditor.act_TransAutofillCopyExecute(Sender: TObject);
 var
   cnt: integer;
-  i: integer;
+  i, j: integer;
   item: TPoEntry;
 begin
   cnt := Rows.Count;
@@ -1689,7 +1842,10 @@ begin
     CloseGuiItem;
     for i := 0 to Rows.Count - 1 do begin
       item := Rows.Objects[i] as TPoEntry;
-      if (item.MsgId <> '') and not item.IsPluralForm then
+      if item.IsPluralForm then begin
+        for j := 0 to PluralFormCount(item) - 1 do
+          item.MsgStr := SetPluralPart(item.MsgStr, j, PluralFormCount(item), MsgIdForPluralForm(item, j));
+      end else if item.MsgId <> '' then
         item.MsgStr := item.MsgId;
     end;
     ExecuteFilter;
@@ -1737,7 +1893,9 @@ end;
 
 procedure TFormEditor.act_TranslationExecute(Sender: TObject);
 begin
-  MemoMsgStr.SetFocus;
+  // not while no entry is open (e.g. a filter that shows no rows): the details panel is disabled
+  if MemoMsgStr.CanFocus then
+    MemoMsgStr.SetFocus;
 end;
 
 procedure TFormEditor.act_LabelsAddStandardLabelsExecute(Sender: TObject);
@@ -1775,22 +1933,95 @@ procedure TFormEditor.SpecCharsKeyDown(Sender: TObject; var Key: Char);
 begin
   gr := Sender as TstringGrid; // just to readability
   case Key of
-    #27 : (gr.Parent as TForm).Close; // EscPressed - user reconsidereds to insert a char
-    #13 : begin // Enter pressed - inserts a selected char to the current cursor position in translation memo
-            FormEditor.MemoMsgStr.SetSelText(gr.Cells[gr.Selection.Left, gr.Selection.Top]);
-            (gr.Parent as TForm).Close;
-          end;
+    #27 : CloseSpecChars(gr.Parent as TForm); // EscPressed - user reconsidereds to insert a char
+    #13 : InsertSpecChar(gr, gr.Selection.Left, gr.Selection.Top); // Enter pressed - inserts a selected char to the current cursor position in translation memo
   end;
 end;
 
 procedure TFormEditor.SpecCharsClick(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
   var gr : TStringGrid;
+      Col, Row: Integer;
 begin
   gr := Sender as TstringGrid;
-  // inserts a selected char to the current cursor position in translation memo
-  FormEditor.MemoMsgStr.SetSelText(gr.Cells[gr.Selection.Left, gr.Selection.Top]);
-  (gr.Parent as TForm).Close;
+  // Inserts the char under the mouse pointer at the current cursor position in the translation
+  // memo. The grid gets the button's release also outside of it (it captures the mouse), which
+  // closes the form without inserting, so that a click can still be taken back.
+  if (X >= 0) and (Y >= 0) and (X < gr.ClientWidth) and (Y < gr.ClientHeight) then begin
+    gr.MouseToCell(X, Y, Col, Row);
+    InsertSpecChar(gr, Col, Row);
+  end else
+    InsertSpecChar(gr, -1, -1);
+end;
+
+const
+  // the special characters offered when Gorm.ini has no [SpecialChars] section; the same as in
+  // the Gorm.ini of the sources, each line a row of the grid
+  DefaultSpecialChars: array[0..8] of string = (
+    '§©®·$€№',
+    'º¹²³ª°',
+    '¼½⅓⅔¾⅛⅜⅝⅞℅',
+    '×÷˄˅‰',
+    '≤≥≡≠≈∞±',
+    '•«—»–',
+    '←↑→↓↔↕',
+    '∆∂µ∑ℓ',
+    '♀♂☺☻');
+  // The cell that inserts a tab character is empty and marked by its Objects entry;
+  // SpecCharsDrawCell shows "Tab" in it (a symbol such as U+21E5 is missing in many fonts).
+  SpecCharTabMarker = 1;
+
+procedure TFormEditor.InsertSpecChar(_Grid: TStringGrid; _Col, _Row: Integer);
+begin
+  if (_Col >= 0) and (_Row >= 0) and (_Col < _Grid.ColCount) and (_Row < _Grid.RowCount) then begin
+    if _Grid.Objects[_Col, _Row] = TObject(SpecCharTabMarker) then
+      MemoMsgStr.SetSelText(#9)
+    else if _Grid.Cells[_Col, _Row] <> '' then
+      // an empty cell (after the end of a shorter row) must not delete the selected text
+      MemoMsgStr.SetSelText(_Grid.Cells[_Col, _Row]);
+  end;
+  CloseSpecChars(_Grid.Parent as TForm);
+  if MemoMsgStr.CanFocus then
+    MemoMsgStr.SetFocus;
+end;
+
+procedure TFormEditor.CloseSpecChars(_Form: TForm);
+begin
+  if _Form.Tag = 0 then begin
+    _Form.Tag := 1;
+    _Form.Close;
+  end;
+end;
+
+procedure TFormEditor.SpecCharsDeactivate(Sender: TObject);
+begin
+  // a click anywhere else closes it, like a popup menu
+  CloseSpecChars(Sender as TForm);
+end;
+
+procedure TFormEditor.SpecCharsClose(Sender: TObject; var Action: TCloseAction);
+begin
+  Action := caFree;
+end;
+
+procedure TFormEditor.SpecCharsDrawCell(Sender: TObject; ACol, ARow: Integer; Rect: TRect;
+  State: TGridDrawState);
+var
+  gr: TStringGrid;
+  s: string;
+begin
+  gr := Sender as TStringGrid;
+  if gr.Objects[ACol, ARow] <> TObject(SpecCharTabMarker) then
+    Exit;
+  // the cell is as wide as one character: make the font smaller until the word fits
+  s := _('Tab');
+  gr.Canvas.Font.Assign(gr.Font);
+  while (gr.Canvas.Font.Size > 6) and (gr.Canvas.TextWidth(s) > Rect.Right - Rect.Left - 2) do
+    gr.Canvas.Font.Size := gr.Canvas.Font.Size - 1;
+  gr.Canvas.Brush.Style := bsClear;
+  gr.Canvas.TextOut(Rect.Left + (Rect.Right - Rect.Left - gr.Canvas.TextWidth(s)) div 2,
+    Rect.Top + (Rect.Bottom - Rect.Top - gr.Canvas.TextHeight(s)) div 2, s);
+  gr.Canvas.Brush.Style := bsSolid;
 end;
 
 procedure TFormEditor.RemoveFuzzyFromEmtpyTranslations;
@@ -1816,8 +2047,13 @@ begin
   fChars := TForm.Create(nil);
   aChars  := TStringGrid.Create(fChars);
   try
-    // current list of special chars
+    // current list of special chars, or the default one
     ReadList('SpecialChars', FSpecChars);
+    if FSpecChars.Count = 0 then
+      for i := Low(DefaultSpecialChars) to High(DefaultSpecialChars) do
+        FSpecChars.Add(DefaultSpecialChars[i]);
+    // and a row with the tab character (an empty cell, see SpecCharTabMarker)
+    FSpecChars.Add('');
 
     // every line in the special chars list will be a row in StringGrid
     aChars.RowCount := FSpecChars.Count;
@@ -1832,6 +2068,8 @@ begin
     // fill the StringGrid by placing every special char to single cell
     for i:= 0 to FSpecChars.Count - 1 do
       for j:= 0 to length(FSpecChars.Strings[i])-1 do aChars.Cells[j,i] := FSpecChars.Strings[i][j+1];
+    aChars.Objects[0, FSpecChars.Count - 1] := TObject(SpecCharTabMarker);
+    aChars.OnDrawCell := SpecCharsDrawCell;
 
     // set the visual style of form and StringGrid
     aChars.BorderStyle := bsNone;
@@ -1861,13 +2099,17 @@ begin
     // definitions of events
     aChars.OnKeyPress := SpecCharsKeyDown;
     aChars.OnMouseUp := SpecCharsClick;
-    try
-      // this is it - form is modal so user must select the char - or close this form with Esc button
-      fChars.ShowModal;
-    finally
-      FreeAndNil(FSpecChars);
-    end;
+    // Not modal: like a popup menu, the form closes when a character is chosen, on Esc and on a
+    // click anywhere else (SpecCharsDeactivate), and frees itself (SpecCharsClose).
+    fChars.OnDeactivate := SpecCharsDeactivate;
+    fChars.OnClose := SpecCharsClose;
+    fChars.PopupMode := pmExplicit;
+    fChars.PopupParent := Self;
+    fChars.Show;
+    // it frees itself from now on
+    fChars := nil;
   finally
+    FreeAndNil(FSpecChars);
     FreeAndNil(fChars);
   end;
 end;
@@ -1891,7 +2133,10 @@ end;
 procedure TFormEditor.ButtonCopyMsgId2MsgStrClick(Sender: TObject);
 begin
   if CurrentItem <> nil then begin
-    MemoMsgStr.Lines.Text := CurrentItem.MsgId;
+    if CurrentItem.IsPluralForm then
+      MemoMsgStr.Lines.Text := MsgIdForPluralForm(CurrentItem, FPluralFormIndex)
+    else
+      MemoMsgStr.Lines.Text := CurrentItem.MsgId;
   end;
 end;
 
@@ -1978,21 +2223,63 @@ begin
   ExecuteFilter;
 end;
 
+// Puts the comments into _Result for a comparison: the other comments in their order, then the
+// labels sorted.
+procedure SplitLabels(_Comments: TStrings; _Result: TStringList);
+var
+  i: integer;
+  Lbls: TStringList;
+begin
+  _Result.Clear;
+  Lbls := TStringList.Create;
+  try
+    for i := 0 to _Comments.Count - 1 do
+      if LeftStr(_Comments[i], 9) = '# Label: ' then
+        Lbls.Add(_Comments[i])
+      else
+        _Result.Add(_Comments[i]);
+    Lbls.Sort;
+    _Result.AddStrings(Lbls);
+  finally
+    FreeAndNil(Lbls);
+  end;
+end;
+
 procedure TFormEditor.CloseGuiItem;
 var
   i: integer;
+  NewItem: TPoEntry;
+  OldComments, NewComments: TStringList;
 begin
-  if (CurrentItem <> nil) and (not CurrentItem.IsPluralForm) then begin
-    CurrentItem.MsgStr := ConvertMsgStrToStorageFormat(MemoMsgStr.Lines.Text);
-    CurrentItem.UserCommentList.Clear;
-    for i := 0 to CheckListBoxLabels.Count - 1 do begin
-      if CheckListBoxLabels.Checked[i] then begin
-        AddLabel(CurrentItem, CheckListBoxLabels.Items.Strings[i]);
-        CheckListBoxLabels.Checked[i] := False;
+  if CurrentItem <> nil then begin
+    StoreMemoMsgStr;
+    // The comments as the GUI shows them: the labels first, then the other comments. Assign them
+    // only if they differ in more than where the labels are, so that just showing an entry does
+    // not change it (see IsModified).
+    NewItem := TPoEntry.Create;
+    try
+      for i := 0 to CheckListBoxLabels.Count - 1 do begin
+        if CheckListBoxLabels.Checked[i] then begin
+          AddLabel(NewItem, CheckListBoxLabels.Items.Strings[i]);
+          CheckListBoxLabels.Checked[i] := False;
+        end;
       end;
+      for i := 0 to MemoEditableComments.Lines.Count - 1 do
+        NewItem.UserCommentList.Add('# ' + MemoEditableComments.Lines.Strings[i]);
+      OldComments := TStringList.Create;
+      NewComments := TStringList.Create;
+      try
+        SplitLabels(CurrentItem.UserCommentList, OldComments);
+        SplitLabels(NewItem.UserCommentList, NewComments);
+        if OldComments.Text <> NewComments.Text then
+          CurrentItem.UserCommentList.Assign(NewItem.UserCommentList);
+      finally
+        FreeAndNil(NewComments);
+        FreeAndNil(OldComments);
+      end;
+    finally
+      FreeAndNil(NewItem);
     end;
-    for i := 0 to MemoEditableComments.Lines.Count - 1 do
-      CurrentItem.UserCommentList.Add('# ' + MemoEditableComments.Lines.Strings[i]);
     //CurrentItem.Fuzzy:=CheckBoxFuzzy.Checked;
     UpdateGridRow(CurrentItemRow + 1, CurrentItem);
     CurrentItem := nil;
@@ -2006,6 +2293,7 @@ begin
     MemoEditableComments.Clear;
     UpdateWarnings;
   end;
+  TabControlPluralForms.Visible := False;
   PanelDetails.Enabled := False;
 end;
 
@@ -2016,16 +2304,95 @@ begin
   GridSelectFirst;
 end;
 
-procedure TFormEditor.MemoMsgStrChange(Sender: TObject);
+function TFormEditor.StoreMemoMsgStr: Boolean;
 var
   s: string;
 begin
-  if CurrentItem <> nil then begin
-    s := ConvertMsgStrToStorageFormat(MemoMsgStr.Lines.Text);
-    if CurrentItem.MsgStr <> s then begin
-      CurrentItem.MsgStr := s;
-      CurrentItem.Fuzzy := False;
+  Result := False;
+  if CurrentItem = nil then
+    Exit;
+  s := ConvertMsgStrToStorageFormat(MemoMsgStr.Lines.Text);
+  if CurrentItem.IsPluralForm then begin
+    // only on a change, so that just showing an entry with fewer forms than nplurals does
+    // not add the missing ones
+    if GetPluralPart(CurrentItem.MsgStr, FPluralFormIndex) <> s then begin
+      CurrentItem.MsgStr := SetPluralPart(CurrentItem.MsgStr, FPluralFormIndex,
+        PluralFormCount(CurrentItem), s);
+      Result := True;
     end;
+  end else if CurrentItem.MsgStr <> s then begin
+    CurrentItem.MsgStr := s;
+    Result := True;
+  end;
+end;
+
+procedure TFormEditor.TabControlPluralFormsChange(Sender: TObject);
+begin
+  if (CurrentItem = nil) or not CurrentItem.IsPluralForm then
+    Exit;
+  // the memo's OnChange has stored the text of the previous form already
+  FPluralFormIndex := TabControlPluralForms.TabIndex;
+  MemoMsgStr.Lines.Text := GetPluralPart(CurrentItem.MsgStr, FPluralFormIndex);
+  if MemoMsgStr.CanFocus then
+    MemoMsgStr.SetFocus;
+end;
+
+function TFormEditor.PluralFormCount(_Item: TPoEntry): Integer;
+begin
+  if FPluralForms.Valid then
+    Result := FPluralForms.Count
+  else
+    Result := 2;
+  if (_Item.MsgStr <> '') and (CountPluralParts(_Item.MsgStr) > Result) then
+    Result := CountPluralParts(_Item.MsgStr);
+end;
+
+function TFormEditor.MsgIdForPluralForm(_Item: TPoEntry; _Index: Integer): string;
+begin
+  if (_Index = 0) and (not FPluralForms.Valid or (FPluralForms.Examples(0) = '1')) then
+    Result := GetPluralPart(_Item.MsgId, 0)
+  else
+    Result := GetPluralPart(_Item.MsgId, 1);
+end;
+
+procedure TFormEditor.UpdatePluralForms;
+const
+  PO_HEADER_PLURAL_FORMS = 'Plural-Forms:';
+var
+  Header, Item: TPoEntry;
+  HeaderText, Value: string;
+  HasPlurals: Boolean;
+begin
+  FPluralForms.Parse('');
+  Header := Items.Find('');
+  if Header = nil then
+    Exit;
+  Value := GetPoHeaderEntry(Header.MsgStr, PO_HEADER_PLURAL_FORMS);
+  if Value = '' then begin
+    HasPlurals := False;
+    Item := Items.FindFirst;
+    while Item <> nil do begin
+      if Item.IsPluralForm then begin
+        HasPlurals := True;
+        Break;
+      end;
+      Item := Items.FindNext(Item);
+    end;
+    // GNU msgfmt needs the line for a file with plural forms
+    if HasPlurals and TryGetPluralFormsForLanguage(Items.Language_New, Value) then begin
+      HeaderText := Header.MsgStr;
+      SetPoHeaderEntry(HeaderText, PO_HEADER_PLURAL_FORMS, Value);
+      Header.MsgStr := StringReplace(HeaderText, #13#10, #10, [rfReplaceAll]);
+    end;
+  end;
+  FPluralForms.Parse(Value);
+end;
+
+procedure TFormEditor.MemoMsgStrChange(Sender: TObject);
+begin
+  if CurrentItem <> nil then begin
+    if StoreMemoMsgStr then
+      CurrentItem.Fuzzy := False;
     UpdateGridRow(CurrentItemRow + 1, CurrentItem);
     SpeedButtonQuickFuzzy.Enabled := (CurrentItem.MsgStr <> '');
   end;
@@ -2033,10 +2400,38 @@ begin
 end;
 
 procedure TFormEditor.MemoMsgStrKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+var
+  Count: Integer;
 begin
+  // Ctrl+Tab and Ctrl+Shift+Tab switch the plural form. The tab control does not see these keys,
+  // since the memo is not inside it, and the memo would insert a tab character.
+  if (Key = VK_TAB) and (ssCtrl in Shift) and TabControlPluralForms.Visible then begin
+    Count := TabControlPluralForms.Tabs.Count;
+    if Count > 1 then begin
+      if ssShift in Shift then
+        TabControlPluralForms.TabIndex := (TabControlPluralForms.TabIndex + Count - 1) mod Count
+      else
+        TabControlPluralForms.TabIndex := (TabControlPluralForms.TabIndex + 1) mod Count;
+      // setting TabIndex does not call OnChange
+      TabControlPluralFormsChange(TabControlPluralForms);
+    end;
+    Key := 0;
+    FSuppressTabChar := True;
+    Exit;
+  end;
   if chkQuickNavigation.Checked and
     (Key in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT]) then
     Grid.Perform(WM_KEYDOWN, Key, 0);
+end;
+
+procedure TFormEditor.MemoMsgStrKeyPress(Sender: TObject; var Key: Char);
+begin
+  // the tab character of a Ctrl+Tab that switched the plural form
+  if FSuppressTabChar then begin
+    FSuppressTabChar := False;
+    if Key = #9 then
+      Key := #0;
+  end;
 end;
 
 procedure TFormEditor.MenuItemAboutClick(Sender: TObject);
@@ -2096,14 +2491,10 @@ begin
         item.WriteToStream(outfile, GetSettingSaveWrapAfter);
       end;
 
-      if GetSettingUseGetTextDefaultFormatting then
-      begin
-        FormatOutputWithMsgCat( outfile);
-      end;
-
     finally
       FreeAndNil(outfile);
     end;
+    FormatSavedFile(filename);
   finally
     screen.Cursor := crDefault;
   end;
@@ -2230,6 +2621,8 @@ begin
   CloseGuiItem;
   if not SelectPoFileToOpen(fn) then
     exit;
+  if not QuerySaveChanges then
+    exit;
 
   LoadFileInteractive(fn);
 end;
@@ -2257,6 +2650,8 @@ end;
 procedure TFormEditor.HandleFilesDropped(_Sender: TObject; _Files: TStrings);
 begin
   if _Files.Count = 0 then
+    exit;
+  if not QuerySaveChanges then
     exit;
   LoadFileInteractive(_Files[0]);
 end;
@@ -2295,12 +2690,15 @@ begin
   if CurrentFilename = '' then
     exit;
 
-  Msg := Format(_('Are you sure you want to reload file'#13#10
-    + '%s'
-    + #13#10'from disk?'#13#10
-    + 'All changes will be lost!'), [CurrentFilename]);
-  if mrYes <> MessageDlg(Msg, mtConfirmation, [mbYes, mbCancel], 0) then
-    exit;
+  CloseGuiItem;
+  if IsModified then begin
+    Msg := Format(_('Are you sure you want to reload file'#13#10
+      + '%s'
+      + #13#10'from disk?'#13#10
+      + 'All changes will be lost!'), [CurrentFilename]);
+    if mrYes <> MessageDlg(Msg, mtConfirmation, [mbYes, mbCancel], 0) then
+      exit;
+  end;
 
   LoadFileByName(CurrentFilename);
 end;
@@ -2318,6 +2716,8 @@ begin
   fn := FOpenMRU.Strings[i];
 
   if FileExists(fn) then begin
+    if not QuerySaveChanges then
+      exit;
     screen.Cursor := crHourglass;
     try
       LoadFileByName(fn);
@@ -2351,8 +2751,10 @@ begin
   Screen.Cursor := crHourGlass;
   try
     items.SaveToFile( fn,
-                      GetSettingUseGetTextDefaultFormatting,
+                      False,
                       GetSettingSaveWrapAfter);
+    RememberSavedState;
+    FormatSavedFile(fn);
 
     CurrentFilename := fn;
 
@@ -2516,27 +2918,8 @@ var
   lLng: string;
   lCode: string;
 begin
-  lCode := items.Language_New;
-  if lCode = '' then
-  begin
-    raise Exception.Create(_('The language of this po file is unknown, please edit the header first to provide it.'));
-    while lCode = '' do
-    begin
-      if idYes <>  MessageDlg( _( 'The language of this po file is unknown.' + sLineBreak +
-                                  'Do you want to set it now?'),
-                               mtError, [mbYes, mbCancel], 0) then
-      begin
-        exit;
-      end;
-
-      if not EditHeader( True) then
-      begin
-        exit;
-      end;
-
-      lCode := items.Language_New;
-    end;
-  end;
+  if not EnsureLanguage(lCode) then
+    exit;
 
   if not dxlanguages.TryGetLanguageForCode( lCode, lLng) then
   begin
@@ -2545,6 +2928,53 @@ begin
 
   SetTranslator(TTranslatorEngineRepository.Create(FTranslationRepository, lCode));
   act_AutoRepository.Checked := true;
+end;
+
+procedure TFormEditor.FormatSavedFile(const _Filename: string);
+var
+  Reason, Error: string;
+  OldCursor: TCursor;
+begin
+  if not GetSettingUseGetTextDefaultFormatting then
+    Exit;
+  MsgCatExe := ResolveMsgCatExe(GetSettingApplicationMsgCatExe, GetSettingApplicationMsgFmtExe);
+  if not IsMsgCatAvailable then
+    Reason := _('That would need GNU msgcat.exe which was not found.')
+  else if not FormatFileWithMsgCat(_Filename, Error) then
+    Reason := _('msgcat.exe failed:') + sLineBreak + Error
+  else
+    Exit;
+  if FMsgCatWarned then
+    Exit;
+  FMsgCatWarned := True;
+  // the callers may show the hourglass
+  OldCursor := Screen.Cursor;
+  Screen.Cursor := crDefault;
+  try
+    MessageDlg(_('The file was saved, but not in the gettext default format.')
+      + sLineBreak + sLineBreak
+      + Reason
+      + sLineBreak + sLineBreak
+      + _('To get rid of this warning, set the path to msgcat.exe in the preferences or put it next to Gorm.exe or on the PATH, or turn off "Use gettext default formatting" there.'),
+      mtWarning, [mbOK], 0);
+  finally
+    Screen.Cursor := OldCursor;
+  end;
+end;
+
+function TFormEditor.EnsureLanguage(out _Code: string): Boolean;
+begin
+  _Code := Items.Language_New;
+  while _Code = '' do begin
+    if mrYes <> MessageDlg(_('The language of this po file is unknown.' + sLineBreak +
+                             'Do you want to set it now?'),
+                           mtError, [mbYes, mbCancel], 0) then
+      Exit(False);
+    if not EditHeader(True) then
+      Exit(False);
+    _Code := Items.Language_New;
+  end;
+  Result := True;
 end;
 
 function TFormEditor.EditHeader(_ForceLanguageInput: boolean): boolean;
@@ -2583,6 +3013,8 @@ begin
     Item.Fuzzy := false;
     items.Language_New;
     ActivateTranslationsMemory(Self);
+    // the language may be new
+    UpdatePluralForms;
   end;
 end;
 
@@ -2766,8 +3198,9 @@ begin
     end;
 
     xitems.SaveToFile( fn,
-                       GetSettingUseGetTextDefaultFormatting,
+                       False,
                        GetSettingSaveWrapAfter);
+    FormatSavedFile(fn);
     cnt := xitems.Count;
   finally
     FreeAndNil(xitems);
@@ -2855,7 +3288,20 @@ begin
   act_TransCreateHtml.Enabled := True;
 
   Items.Clear;
-  Items.LoadFromFile(CurrentFilename);
+  try
+    Items.LoadFromFile(CurrentFilename);
+  except
+    // A file that could not be read completely is not open: its entries are incomplete, and
+    // saving them (e.g. when asked before loading the next file) would overwrite the file.
+    Rows.Clear;
+    Items.Clear;
+    CurrentFilename := '';
+    Self.Caption := 'Gorm';
+    RememberSavedState;
+    raise;
+  end;
+  // what LoadPostProcess and CheckHeader change counts as a change of the file
+  RememberSavedState;
 
   lHeaderItem := Items.Find('');
   if Assigned( lHeaderItem) then
@@ -2872,7 +3318,9 @@ var
 begin
   Item := Items.Find('');
   if not Assigned(Item) then
-    EditHeader(true);
+    EditHeader(true)
+  else
+    UpdatePluralForms;
 
   RemoveFuzzyFromEmtpyTranslations;
   ScanItemsForLabels;
@@ -2970,11 +3418,8 @@ var
   PoFileTag: string;
 begin
   CloseGuiItem;
-  lCode := items.Language_New;
-  if lCode = '' then
-  begin
-    raise Exception.Create(_('The language of this po file is unknown, please edit the header first to provide it.'));
-  end;
+  if not EnsureLanguage(lCode) then
+    exit;
   if not dxlanguages.TryGetLanguageForCode(lCode, lLng) then
   begin
     raise Exception.CreateFmt(_('Code "%s" is not known to Gorm.'), [lCode]);

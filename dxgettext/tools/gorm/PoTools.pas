@@ -38,7 +38,7 @@ function HasLabel(_Item: TPoEntry; const _LabelName: string): boolean;
 implementation
 
 uses
-  StrUtils, SysUtils, gnugettext, Character;
+  StrUtils, SysUtils, gnugettext, Character, u_PluralForms;
 
 procedure AddLabel (item:TPoEntry;const LabelName:string);
 var
@@ -286,59 +286,56 @@ function FindWarnings (item:TPoEntry):string;
     end;
   end;
 
-  function HasPlaceholderMismatch(const _Which: string; item: TPoEntry; out _Error: string): boolean;
+  function HasPlaceholderMismatch(const _Which, _MsgId, _MsgStr: string; out _Error: string): boolean;
   var
     count1: integer;
     count2: integer;
   begin
-    count1 := CountSpecifiers(_Which, item.MsgId);
-    count2 := CountSpecifiers(_Which, item.MsgStr);
+    count1 := CountSpecifiers(_Which, _MsgId);
+    count2 := CountSpecifiers(_Which, _MsgStr);
     Result := count1 <> count2;
     if Result then
       _Error := Format(_('The original text includes %d times %s, but the translation contains %d of these.'),
         [Count1, _Which, Count2]);
   end;
 
-var
-  count1,count2,i:integer;
-  s: string;
-  Specifiers: TStringList;
-begin
-  Result:='';
-  if item.MsgId='' then begin
-    if item.MsgStr='' then
-      Result:=Result+_('Please specify a correct PO header as translation for the empty string.')+sLineBreak;
-  end else
-  if item.MsgStr<>'' then begin
+  // The warnings for a translation _MsgStr of the text _MsgId, both without plural forms.
+  function CheckTexts(const _MsgId, _MsgStr: string): string;
+  var
+    count1,count2,i:integer;
+    s: string;
+    Specifiers: TStringList;
+  begin
+    Result:='';
     // Check the format specifiers of both texts. Comparing the complete specifiers
     // rather than just their type letters also finds e.g. %.1f turned into %1f.
     Specifiers := TStringList.Create;
     try
-      CollectSpecifiers(item.MsgId, Specifiers);
-      CollectSpecifiers(item.MsgStr, Specifiers);
+      CollectSpecifiers(_MsgId, Specifiers);
+      CollectSpecifiers(_MsgStr, Specifiers);
       for i := 0 to Specifiers.Count - 1 do
-        if HasPlaceholderMismatch(Specifiers[i], item, s) then
+        if HasPlaceholderMismatch(Specifiers[i], _MsgId, _MsgStr, s) then
           Result := Result + s + sLineBreak;
     finally
       FreeAndNil(Specifiers);
     end;
-    if (LeftStr(item.MsgId,1)=' ') and (LeftStr(item.MsgStr,1)<>' ') then
+    if (LeftStr(_MsgId,1)=' ') and (LeftStr(_MsgStr,1)<>' ') then
       Result:=Result+_('Check spaces.')+sLineBreak;
-    if (LeftStr(item.MsgId,1)<>' ') and (LeftStr(item.MsgStr,1)=' ') then
+    if (LeftStr(_MsgId,1)<>' ') and (LeftStr(_MsgStr,1)=' ') then
       Result:=Result+_('Check spaces.')+sLineBreak;
-    if (RightStr(item.MsgId,1)=' ') and (RightStr(item.MsgStr,1)<>' ') then
+    if (RightStr(_MsgId,1)=' ') and (RightStr(_MsgStr,1)<>' ') then
       Result:=Result+_('Check spaces.')+sLineBreak;
-    if (RightStr(item.MsgId,1)<>' ') and (RightStr(item.MsgStr,1)=' ') then
+    if (RightStr(_MsgId,1)<>' ') and (RightStr(_MsgStr,1)=' ') then
       Result:=Result+_('Check spaces.')+sLineBreak;
 
     // Check line breaks
     count1:=0;
     count2:=0;
-    for i:=1 to length(item.MsgId) do
-      if item.MsgId[i]=#10 then
+    for i:=1 to length(_MsgId) do
+      if _MsgId[i]=#10 then
         inc (count1);
-    for i:=1 to length(item.MsgStr) do
-      if item.MsgStr[i]=#10 then
+    for i:=1 to length(_MsgStr) do
+      if _MsgStr[i]=#10 then
         inc (count2);
     if count1<>count2 then
       Result:=Result+_('The number of line breaks do not match.')+sLineBreak;
@@ -346,16 +343,45 @@ begin
     // Check tabulators
     count1:=0;
     count2:=0;
-    for i:=1 to length(item.MsgId) do
-      if item.MsgId[i]=#9 then
+    for i:=1 to length(_MsgId) do
+      if _MsgId[i]=#9 then
         inc (count1);
-    for i:=1 to length(item.MsgStr) do
-      if item.MsgStr[i]=#9 then
+    for i:=1 to length(_MsgStr) do
+      if _MsgStr[i]=#9 then
         inc (count2);
     if count1<>count2 then
       Result:=Result+_('The number of tabulators do not match.')+sLineBreak;
-
   end;
+
+var
+  i: integer;
+  Singular, Plural, Form, s: string;
+begin
+  Result:='';
+  if item.MsgId='' then begin
+    if item.MsgStr='' then
+      Result:=Result+_('Please specify a correct PO header as translation for the empty string.')+sLineBreak;
+  end else if item.IsPluralForm then begin
+    // Each translated form on its own: form 0 against the singular, the others against the
+    // plural. Form 0 may also be used for other numbers than 1 (e.g. 21 in Russian, every number
+    // in Japanese), so it may also match the plural.
+    Singular := GetPluralPart(item.MsgId, 0);
+    Plural := GetPluralPart(item.MsgId, 1);
+    for i := 0 to CountPluralParts(item.MsgStr) - 1 do begin
+      Form := GetPluralPart(item.MsgStr, i);
+      if Form = '' then
+        Continue;
+      if i = 0 then begin
+        s := CheckTexts(Singular, Form);
+        if (s <> '') and (CheckTexts(Plural, Form) = '') then
+          s := '';
+      end else
+        s := CheckTexts(Plural, Form);
+      if s <> '' then
+        Result := Result + Format(_('Plural form %d:'), [i]) + sLineBreak + s;
+    end;
+  end else if item.MsgStr<>'' then
+    Result := CheckTexts(item.MsgId, item.MsgStr);
   Result:=trim(Result);
 end;
 

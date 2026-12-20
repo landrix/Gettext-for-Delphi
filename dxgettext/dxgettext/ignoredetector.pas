@@ -29,14 +29,13 @@ uses
   CharacterHelper;
   {$endif}
 
+// True if s ends with '.' + sWord, e.g. LastWord('VALUE', 'FORM1..VALUES..VALUE')
 function LastWord(sWord,s:string):boolean;
 var
-  posWord:integer;
+  w:string;
 begin
-  result:=false;
-  posWord:=Pos('.'+sWord, s);
-  if (posWord<>0) and ((posWord+length('.'+sWord)-1)=length(s)) then
-    result:=true;
+  w:='.'+sWord;
+  result:=(length(s)>=length(w)) and (copy(s,length(s)-length(w)+1,length(w))=w);
 end;
 
 function EndsWith(sEnd, s: string): boolean;
@@ -480,7 +479,9 @@ begin
     for i:=0 to xEntry.AutoCommentList.Count-1 do begin
       s:=uppercase(trim(xEntry.AutoCommentList.Strings[i]));
       if copy(s,1,2)='#.' then begin
-        if (copy(s,length(s)-7,8)='....NAME') or LastWord('STOREDPROCNAME', s) then begin
+        // the Name of a collection item, e.g. 'Form1..Query..Params..Name' (a component's own Name
+        // is not a property in a form file, and 'Font.Name' ends in '.NAME')
+        if (copy(s,length(s)-5,6)='..NAME') or LastWord('STOREDPROCNAME', s) then begin
           Found:=True;
         end else begin
           Found:=False;

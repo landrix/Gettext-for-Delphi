@@ -71,16 +71,23 @@ type
     class
     private
       list:TStringList; // Strings are searchkeys, objects are TList of TPoEntries
+      FObsoleteEntries:TStringList;
       function GetSearchKey (MsgId:string):string;
       function GetHeaderEntry(const _Label: string): string;
     public
       constructor Create;
       destructor Destroy; override;
       procedure LoadFromFile (filename:string);
+      ///<summary>
+      /// Writes the entries to a file, the header first, then the others in the order in which
+      /// they were read, and the obsolete entries at the end.
+      /// @param xFileName is the name of the file
+      /// @param xUseGetTextDefaultFormatting is True to format the file with GNU msgcat
+      /// @param xWidth is the width at which the msgids and msgstrs are wrapped </summary>
       procedure SaveToFile ( const xFileName: string;
                              const xUseGetTextDefaultFormatting: Boolean = False;
                              const xWidth: integer = 70);
-      procedure Clear;
+      procedure Clear; // also clears ObsoleteEntries
       function Find (MsgId:string):TPoEntry;
       function Delete (MsgId:string):boolean;  // True if found and deleted, false if not found
       procedure Add (entry:TPoEntry); // Will fail if MsgId exists. Entry is copied.
@@ -93,6 +100,13 @@ type
       // Iterate through all items. When nil is returned, no more elements are there.
       function FindFirst:TPoEntry;
       function FindNext (po:TPoEntry):TPoEntry;
+      ///<summary>
+      /// The obsolete entries (#~ lines) read by LoadFromFile, each as its text with all its
+      /// lines (comments included). SaveToFile writes them unchanged at the end of the file, but
+      /// leaves out one whose msgid is also an entry of the list or that of an obsolete entry
+      /// written before (GNU msgfmt refuses such duplicates). They are not entries of the list,
+      /// so Find does not find them. </summary>
+      property ObsoleteEntries:TStringList read FObsoleteEntries;
     end;
   // Easy to use parser for .po files. Just put all the lines into AddLine(),
   // and each time a translation has been found, it turns true once.
@@ -105,6 +119,8 @@ type
       IsMsgCtxt:boolean;
       entry:TPoEntry;  // This is the return value if last AddLine returned True
       entryhasdata:boolean;
+      FEntryLines:TStringList;  // the lines of the current entry as they were passed to AddLine
+      FObsoleteEntries:TStringList;
     public
       constructor Create;
       destructor Destroy; override;
@@ -118,6 +134,11 @@ type
       // Read a couple of lines from file and return next TPoEntry. Returns nil if no more entries.
       function ReadNextEntry (var tf:TextFile):TPoEntry;
       property CurrentLineNumber:integer read LineNumber;
+      ///<summary>
+      /// The obsolete entries found so far: each entry that has #~ lines but neither a msgid nor
+      /// a msgstr, as its text with all its lines (comments included), in the order of the file.
+      /// AddLine does not return these entries. </summary>
+      property ObsoleteEntries:TStringList read FObsoleteEntries;
     end;
 
 function GetPoHeaderEntry(const _Header: string; const _Label: string): string;
@@ -434,44 +455,27 @@ function String2PO (const s:string):string;
 var
   i: integer;
   c: char;
-  escnext:boolean;
 begin
   Result := '';
-  escnext:=False;
   for i := 1 to length(s) do begin
     c := s[i];
+    // No character literals above #127 here: with $HIGHCHARUNICODE OFF, the default, the compiler
+    // reads them as characters of the ANSI code page, e.g. #128 as U+20AC with code page 1252.
     case c of
-      #32..#33, #35..pred('\'), succ('\')..#65535:
-        begin
-          // This will also support 20-bit unicode points
-          if escnext then Result:=Result+'\';
-          Result := Result + c;
-          escnext:=False;
-        end;
-      '\':begin
-            Result:=Result+'\\';
-            escnext:=False;
-          end;
+      '\':Result:=Result+'\\';
       #13:; // Do nothing
-      #10:begin
-            Result := Result + '\n';
-            escnext:=False;
-          end;
-      #34:begin
-            Result := Result + '\"';
-            escnext:=False;
-          end;
-      #0:begin
-           Result := Result + '\0';
-           escnext:=True;
-         end;
-      #9:begin
-           Result:=Result+'\t';
-           escnext:=False;
-         end;
+      #10:Result := Result + '\n';
+      #34:Result := Result + '\"';
+      #9:Result:=Result+'\t';
+      #0..#8, #11..#12, #14..#31, #127:
+        // Other control characters and DEL as three octal digits, as GNU gettext writes them:
+        // unlike \x, which takes all hex digits that follow, they cannot take the next character
+        // along.
+        Result := Result + '\' + char(ord('0') + ord(c) div 64) + char(ord('0') + ord(c) div 8 mod 8)
+          + char(ord('0') + ord(c) mod 8);
     else
-      Result := Result + '\x' + IntToHex(ord(c),2);
-      escnext:=True;
+      // This will also support 20-bit unicode points
+      Result := Result + c;
     end;
   end;
   Result := '"' + Result + '"';
@@ -481,17 +485,23 @@ end;
 
 function TPoParser.AddLine(line: string):TPoEntry;
 var
-  i:integer;
+  i,j,k:integer;
   value:string;
+  oldnext,wasold:boolean;
+  rawline:string;
+  IsObsolete:boolean;
 begin
   try
     Inc (LineNumber);
+    rawline:=line;
     line:=trim(line);
     if line<>'' then begin
       if not entryhasdata then begin
         entry.Clear;
+        FEntryLines.Clear;
         entryhasdata:=False;
       end;
+      FEntryLines.Add(rawline);
       if copy(line,1,2)='#,' then
       begin
         if (pos(', fuzzy', line) > 0) then
@@ -557,15 +567,44 @@ begin
           raise Exception.Create (Format(_('Illegal line: %s'),[line]));
         value:=copy(line,2,length(line)-2);
         i:=1;
+        oldnext:=false;
         while i<length(value) do begin
+          // The old String2PO put a backslash before the character that followed a \xHH or \0
+          // escape, so that it would not be read as a further digit, e.g. "\x08\1" for #8'1'.
+          // Such a character is taken as it is, unless it is one of the escapes the old
+          // String2PO wrote itself.
+          wasold:=oldnext;
+          oldnext:=false;
           if value[i]='\' then begin
             delete (value,i,1);
+            if wasold and not CharInSet(value[i], ['\', '"', 'n', 't', 'x']) then
+              // Do nothing - the character was just escaped.
+            else
             case value[i] of
               'n':value[i]:=#10;
               't':value[i]:=#9;
+              'a':value[i]:=#7;
+              'b':value[i]:=#8;
+              // \f, a form feed, is not read as #12, since that is the PluralSplitter
+              'r':value[i]:=#13;
+              'v':value[i]:=#11;
               'x':begin
                     value[i]:=char(StrToInt('$'+copy(value,i+1,2)));
                     delete (value,i+1,2);
+                    oldnext:=true;
+                  end;
+              '0'..'7':begin
+                    // up to three octal digits, giving one byte as with GNU gettext
+                    j:=ord(value[i])-ord('0');
+                    k:=1;
+                    while (k<3) and (i+k<=length(value)) and (value[i+k]>='0') and (value[i+k]<='7') do begin
+                      j:=j*8+ord(value[i+k])-ord('0');
+                      inc(k);
+                    end;
+                    value[i]:=char(j and $FF);
+                    delete (value,i+1,k-1);
+                    // the old String2PO wrote #0 as \0
+                    oldnext:=k<3;
                   end;
             else
               // Do nothing - the character was just escaped.
@@ -583,7 +622,13 @@ begin
     end;
     if (line='') and entryhasdata then begin
       if (entry.MsgId='') and (entry.MsgStr='') then begin
-        // This entry contains nothing. It's probably a deleted entry (using #~)
+        // This entry contains nothing. If it is an obsolete entry (using #~), keep its text.
+        IsObsolete:=False;
+        for i:=0 to FEntryLines.Count-1 do
+          if copy(trim(FEntryLines[i]),1,2)='#~' then
+            IsObsolete:=True;
+        if IsObsolete then
+          FObsoleteEntries.Add(TrimRight(FEntryLines.Text));
         Result:=nil;
       end else
         Result:=entry;
@@ -601,10 +646,14 @@ constructor TPoParser.Create;
 begin
   LineNumber:=0;
   entry:=TPoEntry.Create;
+  FEntryLines:=TStringList.Create;
+  FObsoleteEntries:=TStringList.Create;
 end;
 
 destructor TPoParser.Destroy;
 begin
+  FreeAndNil (FObsoleteEntries);
+  FreeAndNil (FEntryLines);
   FreeAndNil (entry);
   inherited;
 end;
@@ -623,6 +672,10 @@ var
 begin
   while not eof(tf) do begin
     Readln (tf, rline);
+    // skip a UTF-8 byte order mark at the start of the file (e.g. written by Notepad)
+    if (LineNumber=0) and (Length(rline)>=3) and (Ord(rline[1])=$EF) and (Ord(rline[2])=$BB)
+      and (Ord(rline[3])=$BF) then
+      Delete (rline,1,3);
     line:= UTF8ToUnicodeString(rline);
     Result:=AddLine(line);
     if Result<>nil then
@@ -898,6 +951,7 @@ begin
     l.Free;
   end;
   list.Clear;
+  FObsoleteEntries.Clear;
 end;
 
 function TPoEntryList.Count: integer;
@@ -911,6 +965,7 @@ begin
   list.Duplicates:=dupError;
   list.CaseSensitive:=True;
   list.Sorted:=True;
+  FObsoleteEntries:=TStringList.Create;
 end;
 
 function TPoEntryList.Delete(MsgId: string): boolean;
@@ -942,6 +997,7 @@ end;
 destructor TPoEntryList.Destroy;
 begin
   Clear;
+  FreeAndNil (FObsoleteEntries);
   FreeAndNil (list);
   inherited;
 end;
@@ -1065,6 +1121,7 @@ begin
         Inc(Idx);
         Add (pe);
       end;
+      FObsoleteEntries.AddStrings(pop.ObsoleteEntries);
     finally
       FreeAndNil (pop);
     end;
@@ -1149,6 +1206,53 @@ begin
   Result := FLst[AIdx];
 end;
 
+///<summary>
+/// Reads the msgid of an obsolete entry, as TPoParser.AddLine stores it for a live one (with
+/// the context, plural forms separated by PluralSplitter).
+/// @param Block is the text of the obsolete entry, as in TPoParser.ObsoleteEntries
+/// @param MsgId returns the msgid, '' if there is none
+/// @returns True if the msgid could be read, False if the #~ lines are no valid entry </summary>
+function TryGetObsoleteMsgId(const Block: string; out MsgId: string): Boolean;
+var
+  Lines: TStringList;
+  pop: TPoParser;
+  pe: TPoEntry;
+  line: string;
+  i: Integer;
+begin
+  Result := False;
+  MsgId := '';
+  Lines := TStringList.Create;
+  pop := TPoParser.Create;
+  try
+    Lines.Text := Block;
+    try
+      pe := nil;
+      for i := 0 to Lines.Count - 1 do begin
+        line := Trim(Lines[i]);
+        // '#~|' lines are the previous msgid of the obsolete entry, not the entry itself
+        if (Copy(line, 1, 2) = '#~') and (Copy(line, 1, 3) <> '#~|') then begin
+          line := Trim(Copy(line, 3, MaxInt));
+          if line <> '' then
+            pe := pop.AddLine(line);
+        end;
+      end;
+      if pe = nil then
+        pe := pop.AddLine('');
+      if pe <> nil then begin
+        MsgId := pe.MsgId;
+        Result := True;
+      end;
+    except
+      on Exception do
+        Result := False;
+    end;
+  finally
+    FreeAndNil(pop);
+    FreeAndNil(Lines);
+  end;
+end;
+
 procedure TPoEntryList.SaveToFile ( const xFileName: string;
                                     const xUseGetTextDefaultFormatting: Boolean = False;
                                     const xWidth: integer = 70);
@@ -1157,6 +1261,8 @@ var
   lPoEntry: TPoEntry;
   i: Integer;
   lSorter: TPoEntrySorter;
+  lMsgId: string;
+  lWrittenMsgIds: TStringList;
 begin
   if (xFileName = '') then
   begin
@@ -1166,7 +1272,10 @@ begin
   begin
     lOutFileStream := nil;
     lSorter := TPoEntrySorter.Create;
+    lWrittenMsgIds := TStringList.Create;
     try
+      lWrittenMsgIds.CaseSensitive := True;
+      lWrittenMsgIds.Sorted := True;
       lOutFileStream := TFileStream.Create ( xFileName,
                                              fmCreate);
       // Write header
@@ -1204,6 +1313,21 @@ begin
         end;
       end;
 
+      // The obsolete entries at the end, as GNU gettext writes them. GNU msgfmt and msgcat
+      // refuse a msgid that is also a live entry or an earlier obsolete one, so those are left
+      // out (as GNU msgmerge drops the obsolete entry when its msgid is used again).
+      for i := 0 to FObsoleteEntries.Count - 1 do
+      begin
+        if TryGetObsoleteMsgId( FObsoleteEntries[i], lMsgId) then
+        begin
+          if (Find( lMsgId) <> nil) or (lWrittenMsgIds.IndexOf( lMsgId) >= 0) then
+            Continue;
+          lWrittenMsgIds.Add( lMsgId);
+        end;
+        StreamWriteln( lOutFileStream, FObsoleteEntries[i]);
+        StreamWriteln( lOutFileStream);
+      end;
+
       if xUseGetTextDefaultFormatting then
       begin
         FormatOutputWithMsgCat( lOutFileStream);
@@ -1211,6 +1335,7 @@ begin
 
     finally
       FreeAndNil (lOutFileStream);
+      FreeAndNil(lWrittenMsgIds);
       FreeAndNil(lSorter);
     end;
   end;

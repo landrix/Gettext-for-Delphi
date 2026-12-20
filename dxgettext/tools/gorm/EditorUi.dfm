@@ -489,7 +489,9 @@ object FormEditor: TFormEditor
           Top = 34
           Width = 528
           Height = 103
-          Hint = 'Enter the translation here (F6)'
+          Hint = 
+            'Enter the translation here. F6 moves the cursor here from anywhe' +
+            're in Gorm.'
           Margins.Top = 1
           Align = alClient
           Font.Charset = DEFAULT_CHARSET
@@ -753,7 +755,7 @@ object FormEditor: TFormEditor
             Caption = 'Quick navigation'
             ParentShowHint = False
             ShowHint = True
-            TabOrder = 0
+            TabOrder = 1
           end
           object btSpecChars: TBitBtn
             Left = 317
@@ -761,10 +763,10 @@ object FormEditor: TFormEditor
             Width = 21
             Height = 29
             Hint = 
-              'Insert a special char to translation. You can change it in the P' +
-              'references window.'
+              'Insert a special char to translation (F7). You can change the lis' +
+              't in the Preferences window.'
             Caption = #182
-            TabOrder = 1
+            TabOrder = 0
             OnClick = btSpecCharsClick
           end
         end
