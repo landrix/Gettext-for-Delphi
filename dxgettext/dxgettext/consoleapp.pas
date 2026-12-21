@@ -282,6 +282,7 @@ begin
   WriteLine ('  --detectwarnings             ' + _('Warnings will produce a nonzero exit code'));
   WriteLine ('  --wrap=<number>              ' + _('Wrap lines at <number> (default: 70, min: 10)'));
   WriteLine ('  --no-wrap                    ' + _('do not wrap lines'));
+  WriteLine ('  --no-line-numbers            ' + _('Write the source locations without line numbers'));
   WriteLine ('');
   WriteLine (_('If a filename is preceded with @, it is assumed to contain a list of'+sLineBreak+
                'filenames or file masks.'));

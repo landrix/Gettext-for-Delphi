@@ -1,0 +1,5 @@
+// The manifest of dxgreg.exe. Compile it with: brcc32 dxgreg_manifest.rc
+// asInvoker: dxgreg starts itself again elevated when it has to write to HKEY_CLASSES_ROOT, but
+// not for --reset-user, which only changes the current user's settings. With a manifest, Windows
+// also does not virtualize the registry accesses of the program.
+1 24 "dxgreg.manifest"

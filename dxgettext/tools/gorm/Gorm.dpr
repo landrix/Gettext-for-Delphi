@@ -45,7 +45,8 @@ uses
   u_dzAdoDbUniqueId in 'u_dzAdoDbUniqueId.pas',
   PoDiffHtml in 'PoDiffHtml.pas',
   u_dzQuicksort in '..\..\dxgettext\u_dzQuicksort.pas',
-  xgettexttools in '..\..\dxgettext\xgettexttools.pas';
+  xgettexttools in '..\..\dxgettext\xgettexttools.pas',
+  u_PluralForms in 'u_PluralForms.pas';
 
 {$R *.res}
 

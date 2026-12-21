@@ -53,9 +53,9 @@ def createpascal (infilename,outfilename):
 	outfile.write ("interface\n\n")
 	outfile.write ("// Return the English name of the language specified as 2 or 5 char\n")
 	outfile.write ("// language codes, e.g. 'en' or 'en_GB'.\n")
-	outfile.write ("function getlanguagename(langcode:string):string;\n\n")
+	outfile.write ("function getlanguagename(const langcode:string):string;\n\n")
 	outfile.write ("implementation\n\n")
-	outfile.write ("function getlanguagename(langcode:string):string;\n")
+	outfile.write ("function getlanguagename(const langcode:string):string;\n")
 	outfile.write ("begin\n")
 	first=1
 	while 1:

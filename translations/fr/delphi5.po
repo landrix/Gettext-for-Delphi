@@ -14,157 +14,157 @@ msgstr ""
 "X-Poedit-Country: FRANCE\n"
 
 #. Programmer's name for it: sRowError
-#: Decision Cube/mxconsts.pas:27  Vcl/mxconsts.pas:27
+#: Decision Cube/mxconsts.pas:27  Vcl/mxconsts.pas:27
 msgid "row error"
 msgstr "Erreur ligne"
 
 #. Programmer's name for it: sAllValues
-#: Decision Cube/mxconsts.pas:29  Vcl/mxconsts.pas:29
+#: Decision Cube/mxconsts.pas:29  Vcl/mxconsts.pas:29
 msgid "All Values"
 msgstr "Toutes les valeurs"
 
 #. Programmer's name for it: sMovetoRow
-#: Decision Cube/mxconsts.pas:30  Vcl/mxconsts.pas:30
+#: Decision Cube/mxconsts.pas:30  Vcl/mxconsts.pas:30
 msgid "Move to Row Area"
 msgstr "Déplacer vers zone Ligne"
 
 #. Programmer's name for it: sMovetoCol
-#: Decision Cube/mxconsts.pas:31  Vcl/mxconsts.pas:31
+#: Decision Cube/mxconsts.pas:31  Vcl/mxconsts.pas:31
 msgid "Move to Column Area"
 msgstr "Déplacer vers zone Colonne"
 
 #. Programmer's name for it: sMakeDimOpen
-#: Decision Cube/mxconsts.pas:32  Vcl/mxconsts.pas:32
+#: Decision Cube/mxconsts.pas:32  Vcl/mxconsts.pas:32
 msgid "Open Dimension"
 msgstr "Ouvrir dimension"
 
 #. Programmer's name for it: sDrilled
-#: Decision Cube/mxconsts.pas:33  Vcl/mxconsts.pas:33
+#: Decision Cube/mxconsts.pas:33  Vcl/mxconsts.pas:33
 msgid "Drilled In"
 msgstr "Perforé"
 
 #. Programmer's name for it: sCouldNotOpen
-#: Decision Cube/mxconsts.pas:34  Vcl/mxconsts.pas:34
+#: Decision Cube/mxconsts.pas:34  Vcl/mxconsts.pas:34
 msgid "The information requested could not be loaded. "
 msgstr "L'information demandée n'a pas pu être chargée. "
 
 #. Programmer's name for it: sNoSumsAvailable
-#: Decision Cube/mxconsts.pas:35  Vcl/mxconsts.pas:35
+#: Decision Cube/mxconsts.pas:35  Vcl/mxconsts.pas:35
 msgid "No active summaries have been defined. "
 msgstr "Aucun récapitulatif actif n'a été défini. "
 
 #. Programmer's name for it: sNoSumsCouldBeLoaded
-#: Decision Cube/mxconsts.pas:36  Vcl/mxconsts.pas:36
+#: Decision Cube/mxconsts.pas:36  Vcl/mxconsts.pas:36
 msgid "Not enough room available to load a summary. "
 msgstr "Pas assez de place disponible pour charger un récapitulatif. "
 
 #. Programmer's name for it: sNoDimsAvailable
-#: Decision Cube/mxconsts.pas:37  Vcl/mxconsts.pas:37
+#: Decision Cube/mxconsts.pas:37  Vcl/mxconsts.pas:37
 msgid "No available dimensions have been defined. "
 msgstr "Aucune dimension disponible n'a été définie. "
 
 #. Programmer's name for it: sNoDimsCouldBeLoaded
-#: Decision Cube/mxconsts.pas:38  Vcl/mxconsts.pas:38
+#: Decision Cube/mxconsts.pas:38  Vcl/mxconsts.pas:38
 msgid "Not enough space available to load a dimension. "
 msgstr "Pas assez d'espace pour charger une dimension. "
 
 #. Programmer's name for it: sTemplatePrefix
-#: Decision Cube/mxconsts.pas:40  Vcl/mxconsts.pas:40
+#: Decision Cube/mxconsts.pas:40  Vcl/mxconsts.pas:40
 msgid "Template: "
 msgstr "Modèle : "
 
 #. Programmer's name for it: sGridCellError
-#: Decision Cube/mxconsts.pas:42  Vcl/mxconsts.pas:42
+#: Decision Cube/mxconsts.pas:42  Vcl/mxconsts.pas:42
 msgid "[Error]"
 msgstr "[Erreur]"
 
 #. Programmer's name for it: sTotalCaption
-#: Decision Cube/mxconsts.pas:43  Vcl/mxconsts.pas:43
+#: Decision Cube/mxconsts.pas:43  Vcl/mxconsts.pas:43
 msgid "Sum"
 msgstr "Somme"
 
 #. Programmer's name for it: sActivateLabel
-#: Decision Cube/mxconsts.pas:44  Vcl/mxconsts.pas:44
+#: Decision Cube/mxconsts.pas:44  Vcl/mxconsts.pas:44
 msgid "Inactive Dimensions"
 msgstr "Dimensions inactives"
 
 #. Programmer's name for it: sRowCaption
-#: Decision Cube/mxconsts.pas:45  Vcl/mxconsts.pas:45
+#: Decision Cube/mxconsts.pas:45  Vcl/mxconsts.pas:45
 msgid "R"
 msgstr "L"
 
 #. Programmer's name for it: sColCaption
-#: Decision Cube/mxconsts.pas:46  Vcl/mxconsts.pas:46
+#: Decision Cube/mxconsts.pas:46  Vcl/mxconsts.pas:46
 msgid "C"
 msgstr "C"
 
 #. Programmer's name for it: sCaptionMenu1
-#: Decision Cube/mxconsts.pas:47  Vcl/mxconsts.pas:47
+#: Decision Cube/mxconsts.pas:47  Vcl/mxconsts.pas:47
 msgid "Display Data and Subtotals"
 msgstr "Afficher les données et les sous-totaux"
 
 #. Programmer's name for it: sCaptionMenu2
-#: Decision Cube/mxconsts.pas:48  Vcl/mxconsts.pas:48
+#: Decision Cube/mxconsts.pas:48  Vcl/mxconsts.pas:48
 msgid "Display Data Only"
 msgstr "Afficher seulement les données"
 
 #. Programmer's name for it: sCaptionMenu3
-#: Decision Cube/mxconsts.pas:49  Vcl/mxconsts.pas:49
+#: Decision Cube/mxconsts.pas:49  Vcl/mxconsts.pas:49
 msgid "Display Subtotals Only"
 msgstr "Afficher seulement les sous-totaux"
 
 #. Programmer's name for it: sDrillIn
-#: Decision Cube/mxconsts.pas:50  Vcl/mxconsts.pas:50
+#: Decision Cube/mxconsts.pas:50  Vcl/mxconsts.pas:50
 msgid "Drill in to this value"
 msgstr "Percer jusqu'à cette valeur"
 
 #. Programmer's name for it: sGridMenu1
-#: Decision Cube/mxconsts.pas:51  Vcl/mxconsts.pas:51
+#: Decision Cube/mxconsts.pas:51  Vcl/mxconsts.pas:51
 msgid "Subtotals on/off"
 msgstr "Sous-totaux oui/non"
 
 #. Programmer's name for it: sGridMenu2
-#: Decision Cube/mxconsts.pas:52  Vcl/mxconsts.pas:52
+#: Decision Cube/mxconsts.pas:52  Vcl/mxconsts.pas:52
 msgid "Decision Cube Editor.."
 msgstr "Editeur de cube de décision..."
 
 #. Programmer's name for it: sGridMenu3
-#: Decision Cube/mxconsts.pas:53  Vcl/mxconsts.pas:53
+#: Decision Cube/mxconsts.pas:53  Vcl/mxconsts.pas:53
 msgid "Decision Query Editor.."
 msgstr "Editeur de requête de décision..."
 
 #. Programmer's name for it: sGridMenu4
-#: Decision Cube/mxconsts.pas:54  Vcl/mxconsts.pas:54
+#: Decision Cube/mxconsts.pas:54  Vcl/mxconsts.pas:54
 msgid "Show Detail Records.."
 msgstr "Montrer les enregistrements détail."
 
 #. Programmer's name for it: sUnsupportedDataType
-#: Decision Cube/mxconsts.pas:57  Vcl/mxconsts.pas:57
+#: Decision Cube/mxconsts.pas:57  Vcl/mxconsts.pas:57
 msgid "Unsupported data type : %s"
 msgstr "Type de données non supporté : %s"
 
 #. Programmer's name for it: sRowOutOfRange
-#: Decision Cube/mxconsts.pas:58  Vcl/mxconsts.pas:58
+#: Decision Cube/mxconsts.pas:58  Vcl/mxconsts.pas:58
 msgid "Row index out of range : %d"
 msgstr "Index de ligne hors limites : %d"
 
 #. Programmer's name for it: sColOutOfRange
-#: Decision Cube/mxconsts.pas:59  Vcl/mxconsts.pas:59
+#: Decision Cube/mxconsts.pas:59  Vcl/mxconsts.pas:59
 msgid "Column index out of range : %d"
 msgstr "Index de colonne hors limites : %d"
 
 #. Programmer's name for it: sDupeItem
-#: Decision Cube/mxconsts.pas:60  Vcl/mxconsts.pas:60
+#: Decision Cube/mxconsts.pas:60  Vcl/mxconsts.pas:60
 msgid "Duplicate item in array"
 msgstr "Elément dupliqué dans le tableau"
 
 #. Programmer's name for it: sArrayIndexOutOfRange
-#: Decision Cube/mxconsts.pas:61  Vcl/mxconsts.pas:61
+#: Decision Cube/mxconsts.pas:61  Vcl/mxconsts.pas:61
 msgid "Array index out of range : %d"
 msgstr "Index de tableau hors limites : %d"
 
 #. Programmer's name for it: sLowCapacityError
-#: Decision Cube/mxconsts.pas:62  Vcl/mxconsts.pas:62
+#: Decision Cube/mxconsts.pas:62  Vcl/mxconsts.pas:62
 msgid ""
 "The DecisionCube Capacity is low. Please deactivate dimensions or change the "
 "data set."
@@ -173,7 +173,7 @@ msgstr ""
 "modifiez le dataset."
 
 #. Programmer's name for it: sQryNotInitialized
-#: Decision Cube/mxconsts.pas:63  Vcl/mxconsts.pas:63
+#: Decision Cube/mxconsts.pas:63  Vcl/mxconsts.pas:63
 msgid ""
 "Query could not be run. Check that the query, SQL text, and Database are "
 "correct."
@@ -182,52 +182,52 @@ msgstr ""
 "la base de données sont corrects."
 
 #. Programmer's name for it: sSortedListError
-#: Decision Cube/mxconsts.pas:64  Vcl/mxconsts.pas:64
+#: Decision Cube/mxconsts.pas:64  Vcl/mxconsts.pas:64
 msgid "Operation not allowed on sorted string list."
 msgstr "Opération non autorisée sur une liste de chaînes triée."
 
 #. Programmer's name for it: sDuplicateString
-#: Decision Cube/mxconsts.pas:65  Vcl/mxconsts.pas:65
+#: Decision Cube/mxconsts.pas:65  Vcl/mxconsts.pas:65
 msgid "String list does not allow duplicates."
 msgstr "La liste de chaînes n'autorise pas les doublons."
 
 #. Programmer's name for it: sMaxAllowedSums
-#: Decision Cube/mxconsts.pas:66  Vcl/mxconsts.pas:66
+#: Decision Cube/mxconsts.pas:66  Vcl/mxconsts.pas:66
 msgid "The maximum allowed summaries of %d has been exceeded."
 msgstr "Le nombre maximum de %d récapitulatifs a été dépassé."
 
 #. Programmer's name for it: sGeneralArrayError
-#: Decision Cube/mxconsts.pas:67  Vcl/mxconsts.pas:67
+#: Decision Cube/mxconsts.pas:67  Vcl/mxconsts.pas:67
 msgid "General array error."
 msgstr "Erreur générale de tableau."
 
 #. Programmer's name for it: sDimIndexError
-#: Decision Cube/mxconsts.pas:70  Vcl/mxconsts.pas:70
+#: Decision Cube/mxconsts.pas:70  Vcl/mxconsts.pas:70
 msgid "Illegal Dimension Index"
 msgstr "Index de dimension illégal"
 
 #. Programmer's name for it: sIllegalValueForBin
-#: Decision Cube/mxconsts.pas:73  Vcl/mxconsts.pas:73
+#: Decision Cube/mxconsts.pas:73  Vcl/mxconsts.pas:73
 msgid "Initial Value is not legal for this type of Grouping"
 msgstr "Valeur initiale illégale pour ce type de groupage"
 
 #. Programmer's name for it: sIllegalDimMap
-#: Decision Cube/mxconsts.pas:74  Vcl/mxconsts.pas:74
+#: Decision Cube/mxconsts.pas:74  Vcl/mxconsts.pas:74
 msgid "Dimension Map is not the correct size"
 msgstr "Carte de dimension de taille incorrecte"
 
 #. Programmer's name for it: sDimMapActiveError
-#: Decision Cube/mxconsts.pas:75  Vcl/mxconsts.pas:75
+#: Decision Cube/mxconsts.pas:75  Vcl/mxconsts.pas:75
 msgid "Cannot perform this action on an active Dimension Map"
 msgstr "Impossible d'effectuer cette action sur une carte de dimensions active"
 
 #. Programmer's name for it: sNotAvailable
-#: Decision Cube/mxconsts.pas:76  Vcl/mxconsts.pas:76
+#: Decision Cube/mxconsts.pas:76  Vcl/mxconsts.pas:76
 msgid "Not Available"
 msgstr "Non disponible"
 
 #. Programmer's name for it: sGetValueCounts
-#: Decision Cube/mxconsts.pas:77  Vcl/mxconsts.pas:77
+#: Decision Cube/mxconsts.pas:77  Vcl/mxconsts.pas:77
 msgid ""
 "Information required to do Maximum Cell limit is not current.  Do you want "
 "to fetch it now?"
@@ -236,33 +236,33 @@ msgstr ""
 "jour.  Voulez-vous l'obtenir maintenant ?"
 
 #. Programmer's name for it: sDateBinningNotAllowed
-#: Decision Cube/mxconsts.pas:78  Vcl/mxconsts.pas:78
+#: Decision Cube/mxconsts.pas:78  Vcl/mxconsts.pas:78
 msgid "Date grouping is not allowed for fields of this type"
 msgstr "Le groupage par date n'est pas autorisé pour ces types de champs"
 
 #. Programmer's name for it: sEmptyDataSet
-#: Decision Cube/mxconsts.pas:79  Vcl/mxconsts.pas:79
+#: Decision Cube/mxconsts.pas:79  Vcl/mxconsts.pas:79
 msgid "Cannot build the Decision Cube with an empty data set"
 msgstr ""
 "Impossible de construire le cube de décision avec un ensemble de données vide"
 
 #. Programmer's name for it: sNoDataSet
-#: Decision Cube/mxconsts.pas:82  Vcl/mxconsts.pas:82
+#: Decision Cube/mxconsts.pas:82  Vcl/mxconsts.pas:82
 msgid "Data set property is not assigned"
 msgstr "La propriété dataset n'est pas affectée"
 
 #. Programmer's name for it: sNoAggs
-#: Decision Cube/mxconsts.pas:83  Vcl/mxconsts.pas:83
+#: Decision Cube/mxconsts.pas:83  Vcl/mxconsts.pas:83
 msgid "No summaries are defined. "
 msgstr "Aucun récapitulatif n'est défini. "
 
 #. Programmer's name for it: sNoDims
-#: Decision Cube/mxconsts.pas:84  Vcl/mxconsts.pas:84
+#: Decision Cube/mxconsts.pas:84  Vcl/mxconsts.pas:84
 msgid "No dimension fields are defined. "
 msgstr "Pas de champs de dimensions définis. "
 
 #. Programmer's name for it: sUnknownDims
-#: Decision Cube/mxconsts.pas:85  Vcl/mxconsts.pas:85
+#: Decision Cube/mxconsts.pas:85  Vcl/mxconsts.pas:85
 msgid ""
 "The dimension types for this dataset cannot be determined automatically.  "
 "You must map the fields to dimensions or summaries with the Decision Cube "
@@ -273,7 +273,7 @@ msgstr ""
 "ou récapitulatifs avec l'éditeur de cube de décision."
 
 #. Programmer's name for it: sGroupsMissing
-#: Decision Cube/mxconsts.pas:86  Vcl/mxconsts.pas:86
+#: Decision Cube/mxconsts.pas:86  Vcl/mxconsts.pas:86
 msgid "All dimension fields must be grouped. "
 msgstr "Tous les champs de dimensions doivent être groupés. "
 
@@ -281,7 +281,7 @@ msgstr "Tous les champs de dimensions doivent être groupés. "
 #. Programmer's name for it: sQueryError
 #. Programmer's name for it: sDecisionQueryError
 #. Programmer's name for it: sQueryError
-#: Decision Cube/mxconsts.pas:87  Cube/mxconsts.pas:89 Vcl/mxconsts.pas:87
+#: Decision Cube/mxconsts.pas:87  Cube/mxconsts.pas:89 Vcl/mxconsts.pas:87
 #: Vcl/mxconsts.pas:89
 msgid ""
 "The query may be incorrectly defined, or you may need to map its fields to "
@@ -291,7 +291,7 @@ msgstr ""
 "ou récapitulatifs actifs avec l'éditeur de cube de décision."
 
 #. Programmer's name for it: sDataSetError
-#: Decision Cube/mxconsts.pas:88  Vcl/mxconsts.pas:88
+#: Decision Cube/mxconsts.pas:88  Vcl/mxconsts.pas:88
 msgid ""
 "The dataset may be incorrectly defined, or you may need to map its fields to "
 "active dimensions or summaries with the Decision Cube Editor"
@@ -300,12 +300,12 @@ msgstr ""
 "dimensions ou récapitulatifs actifs avec l'éditeur de cube de décision."
 
 #. Programmer's name for it: sCountStar
-#: Decision Cube/mxconsts.pas:90  Vcl/mxconsts.pas:90
+#: Decision Cube/mxconsts.pas:90  Vcl/mxconsts.pas:90
 msgid "COUNTALL"
 msgstr "COUNTALL"
 
 #. Programmer's name for it: sAddAvgWarning
-#: Decision Cube/mxconsts.pas:91  Vcl/mxconsts.pas:91
+#: Decision Cube/mxconsts.pas:91  Vcl/mxconsts.pas:91
 msgid ""
 "Average is calculated using sum and count summaries for each field. The "
 "necessary summaries have been added."
@@ -314,7 +314,7 @@ msgstr ""
 "chaque champ.  Les récapitulatifs nécessaires ont été ajoutés."
 
 #. Programmer's name for it: sAddAvgStarWarning
-#: Decision Cube/mxconsts.pas:92  Vcl/mxconsts.pas:92
+#: Decision Cube/mxconsts.pas:92  Vcl/mxconsts.pas:92
 msgid ""
 "Average is calculated using a field sum and count(*).  The necessary "
 "summaries have been added."
@@ -323,42 +323,42 @@ msgstr ""
 "récapitulatifs nécessaires ont été ajoutés."
 
 #. Programmer's name for it: sQueryLegal
-#: Decision Cube/mxconsts.pas:95  Vcl/mxconsts.pas:95
+#: Decision Cube/mxconsts.pas:95  Vcl/mxconsts.pas:95
 msgid "Query is legal."
 msgstr "La requête est légale."
 
 #. Programmer's name for it: sAddFieldExists
-#: Decision Cube/mxconsts.pas:96  Vcl/mxconsts.pas:96
+#: Decision Cube/mxconsts.pas:96  Vcl/mxconsts.pas:96
 msgid " is already in the query"
 msgstr " est déjà dans la requête"
 
 #. Programmer's name for it: sAggTypeNotAllowed
-#: Decision Cube/mxconsts.pas:97  Vcl/mxconsts.pas:97
+#: Decision Cube/mxconsts.pas:97  Vcl/mxconsts.pas:97
 msgid " is not an allowed summary type"
 msgstr " n'est pas un type de récapitulatif autorisé"
 
 #. Programmer's name for it: sDimTypeNotAllowed
-#: Decision Cube/mxconsts.pas:98  Vcl/mxconsts.pas:98
+#: Decision Cube/mxconsts.pas:98  Vcl/mxconsts.pas:98
 msgid " is not an allowed dimension type"
 msgstr " n'est pas un type de dimension autorisé"
 
 #. Programmer's name for it: sAverageRequires
-#: Decision Cube/mxconsts.pas:99  Vcl/mxconsts.pas:99
+#: Decision Cube/mxconsts.pas:99  Vcl/mxconsts.pas:99
 msgid "Average summaries use Sum and Count"
 msgstr "Les récapitulatifs Moyenne utilisent Sum et Count"
 
 #. Programmer's name for it: sWantToExit
-#: Decision Cube/mxconsts.pas:100  Vcl/mxconsts.pas:100
+#: Decision Cube/mxconsts.pas:100  Vcl/mxconsts.pas:100
 msgid "Do you still want to Exit?"
 msgstr "Voulez-vous quand-même quitter ?"
 
 #. Programmer's name for it: sQueryIllegal
-#: Decision Cube/mxconsts.pas:101  Vcl/mxconsts.pas:101
+#: Decision Cube/mxconsts.pas:101  Vcl/mxconsts.pas:101
 msgid "The query you have created is not legal."
 msgstr "La requête que vous avez créée n'est pas correcte."
 
 #. Programmer's name for it: sQueryEditIllegal
-#: Decision Cube/mxconsts.pas:102  Vcl/mxconsts.pas:102
+#: Decision Cube/mxconsts.pas:102  Vcl/mxconsts.pas:102
 msgid ""
 "The query you have entered is not legal.  Please correct it before "
 "continuing."
@@ -367,33 +367,33 @@ msgstr ""
 "avant de continuer."
 
 #. Programmer's name for it: sRemoveFieldError
-#: Decision Cube/mxconsts.pas:103  Vcl/mxconsts.pas:103
+#: Decision Cube/mxconsts.pas:103  Vcl/mxconsts.pas:103
 msgid "Could not remove the field"
 msgstr "Impossible d'enlever le champ"
 
 #. Programmer's name for it: sAllFields
-#: Decision Cube/mxconsts.pas:104  Vcl/mxconsts.pas:104
+#: Decision Cube/mxconsts.pas:104  Vcl/mxconsts.pas:104
 msgid "All Fields"
 msgstr "Tous les champs"
 
 #. Programmer's name for it: sQueryFields
-#: Decision Cube/mxconsts.pas:105  Vcl/mxconsts.pas:105
+#: Decision Cube/mxconsts.pas:105  Vcl/mxconsts.pas:105
 msgid "Query Fields"
 msgstr "Champs de requête"
 
 #. Programmer's name for it: sEditDone
-#: Decision Cube/mxconsts.pas:106  Vcl/mxconsts.pas:106
+#: Decision Cube/mxconsts.pas:106  Vcl/mxconsts.pas:106
 msgid "&Edit Done"
 msgstr "Modi&fications terminées"
 
 #. Programmer's name for it: sEditQuery
 #. DSSQueryEditor..Pager..Query..EditQry..Caption
-#: Decision Cube/mxconsts.pas:107  Vcl/mxconsts.pas:107 Cube/mxdssqry.dfm:297
+#: Decision Cube/mxconsts.pas:107  Vcl/mxconsts.pas:107 Cube/mxdssqry.dfm:297
 msgid "&Edit Query"
 msgstr "&Modifier la requête"
 
 #. Programmer's name for it: sQParseRemovedField
-#: Decision Cube/mxconsts.pas:110  Vcl/mxconsts.pas:110
+#: Decision Cube/mxconsts.pas:110  Vcl/mxconsts.pas:110
 msgid ""
 "One or more fields of a type which cannot be tabulated were removed from the "
 "query."
@@ -402,163 +402,163 @@ msgstr ""
 "la requête."
 
 #. Programmer's name for it: sCubeLimitsExceeded
-#: Decision Cube/mxconsts.pas:113  Vcl/mxconsts.pas:113
+#: Decision Cube/mxconsts.pas:113  Vcl/mxconsts.pas:113
 msgid "Decision Cube size excedes limits"
 msgstr "La taille du cube de décision dépasse les limites"
 
 #. Programmer's name for it: sMaxAllowedDims
-#: Decision Cube/mxconsts.pas:114  Vcl/mxconsts.pas:114
+#: Decision Cube/mxconsts.pas:114  Vcl/mxconsts.pas:114
 msgid "The maximum allowed dimensions of %d has been exceeded."
 msgstr "Le nombre maximum de %d dimensions a été dépassé."
 
 #. Programmer's name for it: sMaxAllowedCells
-#: Decision Cube/mxconsts.pas:115  Vcl/mxconsts.pas:115
+#: Decision Cube/mxconsts.pas:115  Vcl/mxconsts.pas:115
 msgid "Total cell count of %d exceeds the maximum of %d."
 msgstr "Le nombre total de cellules, %d, dépasse le maximum de %d."
 
 #. Programmer's name for it: sUnsupportedFieldType
-#: Decision Cube/mxconsts.pas:116  Vcl/mxconsts.pas:116
+#: Decision Cube/mxconsts.pas:116  Vcl/mxconsts.pas:116
 msgid "Field %s has an unsupported data type: %s"
 msgstr "Le champ %s a un type de données non supporté : %s"
 
 #. Programmer's name for it: sFetchValues
-#: Decision Cube/mxconsts.pas:117  Vcl/mxconsts.pas:117
+#: Decision Cube/mxconsts.pas:117  Vcl/mxconsts.pas:117
 msgid "Scanning data set values..."
 msgstr "Parcours des valeurs de l'ensemble de données..."
 
 #. Programmer's name for it: sUserCanceled
-#: Decision Cube/mxconsts.pas:118  Vcl/mxconsts.pas:118
+#: Decision Cube/mxconsts.pas:118  Vcl/mxconsts.pas:118
 msgid "User canceled DecisionCube population."
 msgstr "L'utilisateur a annulé la population du cube de décision."
 
 #. Programmer's name for it: sBinningValues
-#: Decision Cube/mxconsts.pas:119  Vcl/mxconsts.pas:119
+#: Decision Cube/mxconsts.pas:119  Vcl/mxconsts.pas:119
 msgid "Grouping values ..."
 msgstr "Valeurs de groupage ..."
 
 #. Programmer's name for it: sCreatingIndexes
-#: Decision Cube/mxconsts.pas:120  Vcl/mxconsts.pas:120
+#: Decision Cube/mxconsts.pas:120  Vcl/mxconsts.pas:120
 msgid "Creating Cube index for %s ..."
 msgstr "Création de l'indice de cube pour %s ..."
 
 #. Programmer's name for it: sCreateDerivedSummaryError
-#: Decision Cube/mxconsts.pas:121  Vcl/mxconsts.pas:121
+#: Decision Cube/mxconsts.pas:121  Vcl/mxconsts.pas:121
 msgid "Unable to create derived summary."
 msgstr "Impossible de créer le récapitulatif dérivé."
 
 #. Programmer's name for it: sTrue
 #. Programmer's name for it: STextTrue
 #. Programmer's name for it: sTrue
-#: Decision Cube/mxconsts.pas:122  Vcl/dbconsts.pas:78 Vcl/mxconsts.pas:122
+#: Decision Cube/mxconsts.pas:122  Vcl/dbconsts.pas:78 Vcl/mxconsts.pas:122
 msgid "True"
 msgstr "Vrai"
 
 #. Programmer's name for it: sFalse
 #. Programmer's name for it: STextFalse
 #. Programmer's name for it: sFalse
-#: Decision Cube/mxconsts.pas:123  Vcl/dbconsts.pas:77 Vcl/mxconsts.pas:123
+#: Decision Cube/mxconsts.pas:123  Vcl/dbconsts.pas:77 Vcl/mxconsts.pas:123
 msgid "False"
 msgstr "Faux"
 
 #. Programmer's name for it: sBinTypeMismatch
-#: Decision Cube/mxconsts.pas:124  Vcl/mxconsts.pas:124
+#: Decision Cube/mxconsts.pas:124  Vcl/mxconsts.pas:124
 msgid "The bin type does not match the fieldtype."
 msgstr "Le type de casier ne correspond pas au type de champ."
 
 #. Programmer's name for it: sFatalCacheError
-#: Decision Cube/mxconsts.pas:125  Vcl/mxconsts.pas:125
+#: Decision Cube/mxconsts.pas:125  Vcl/mxconsts.pas:125
 msgid "Fatal error in cache: code: %d"
 msgstr "Erreur fatale dans le cache, code : %d"
 
 #. Programmer's name for it: sStringTypeNoSupported
-#: Decision Cube/mxconsts.pas:126  Vcl/mxconsts.pas:126
+#: Decision Cube/mxconsts.pas:126  Vcl/mxconsts.pas:126
 msgid "String Data type not supported for summaries"
 msgstr "Type chaîne non supporté pour les récapitulatifs"
 
 #. Programmer's name for it: sDataSetTooLarge
-#: Decision Cube/mxconsts.pas:127  Vcl/mxconsts.pas:127
+#: Decision Cube/mxconsts.pas:127  Vcl/mxconsts.pas:127
 msgid "Dataset is too large"
 msgstr "L'ensemble de données est trop grand"
 
 #. Programmer's name for it: sBuildingDataStore
-#: Decision Cube/mxconsts.pas:128  Vcl/mxconsts.pas:128
+#: Decision Cube/mxconsts.pas:128  Vcl/mxconsts.pas:128
 msgid "Building data store..."
 msgstr "Construction du magasin de données..."
 
 #. Programmer's name for it: sSumLabel
-#: Decision Cube/mxconsts.pas:131  Vcl/mxconsts.pas:131
+#: Decision Cube/mxconsts.pas:131  Vcl/mxconsts.pas:131
 msgid "Sum of %s"
 msgstr "Somme de %s"
 
 #. Programmer's name for it: sCountLabel
-#: Decision Cube/mxconsts.pas:132  Vcl/mxconsts.pas:132
+#: Decision Cube/mxconsts.pas:132  Vcl/mxconsts.pas:132
 msgid "Count of %s"
 msgstr "Nombre de %s"
 
 #. Programmer's name for it: sMaxLabel
-#: Decision Cube/mxconsts.pas:133  Vcl/mxconsts.pas:133
+#: Decision Cube/mxconsts.pas:133  Vcl/mxconsts.pas:133
 msgid "Maximum of %s"
 msgstr "Maximum de %s"
 
 #. Programmer's name for it: sMinLabel
-#: Decision Cube/mxconsts.pas:134  Vcl/mxconsts.pas:134
+#: Decision Cube/mxconsts.pas:134  Vcl/mxconsts.pas:134
 msgid "Minimum of %s"
 msgstr "Minimum de %s"
 
 #. Programmer's name for it: sAverageLabel
-#: Decision Cube/mxconsts.pas:135  Vcl/mxconsts.pas:135
+#: Decision Cube/mxconsts.pas:135  Vcl/mxconsts.pas:135
 msgid "Average of %s"
 msgstr "Moyenne de %s"
 
 #. Programmer's name for it: sVarLabel
-#: Decision Cube/mxconsts.pas:136  Vcl/mxconsts.pas:136
+#: Decision Cube/mxconsts.pas:136  Vcl/mxconsts.pas:136
 msgid "Variance of %s"
 msgstr "Variance de %s"
 
 #. Programmer's name for it: sSDLabel
-#: Decision Cube/mxconsts.pas:137  Vcl/mxconsts.pas:137
+#: Decision Cube/mxconsts.pas:137  Vcl/mxconsts.pas:137
 msgid "Standard Deviation of %s"
 msgstr "Ecart-type de %s"
 
 #. Programmer's name for it: sAggLabel
-#: Decision Cube/mxconsts.pas:138  Vcl/mxconsts.pas:138
+#: Decision Cube/mxconsts.pas:138  Vcl/mxconsts.pas:138
 msgid "Summary of %s"
 msgstr "Récapitulatif de %s"
 
 #. Programmer's name for it: sUnsupportedVarType
-#: Decision Cube/mxconsts.pas:139  Vcl/mxconsts.pas:139
+#: Decision Cube/mxconsts.pas:139  Vcl/mxconsts.pas:139
 msgid "Unsupported Data Type %d"
 msgstr "Type de données non supporté : %d"
 
 #. Programmer's name for it: sOtherValues
-#: Decision Cube/mxconsts.pas:140  Vcl/mxconsts.pas:140
+#: Decision Cube/mxconsts.pas:140  Vcl/mxconsts.pas:140
 msgid "Other Values"
 msgstr "Autres valeurs"
 
 #. Programmer's name for it: sSelectFromError
-#: Decision Cube/mxconsts.pas:142  Vcl/mxconsts.pas:142
+#: Decision Cube/mxconsts.pas:142  Vcl/mxconsts.pas:142
 msgid "Query lacks a Select/From clause."
 msgstr "Il manque une clause Select/From à la requête"
 
 #. Programmer's name for it: sArgumentExpected
-#: Decision Cube/mxconsts.pas:143  Vcl/mxconsts.pas:143
+#: Decision Cube/mxconsts.pas:143  Vcl/mxconsts.pas:143
 msgid "No argument provided for an operator or summary"
 msgstr "Aucun argument fourni pour un opérateur ou un récapitulatif"
 
 #. Programmer's name for it: sGroupOnExpressionError
-#: Decision Cube/mxconsts.pas:144  Vcl/mxconsts.pas:144
+#: Decision Cube/mxconsts.pas:144  Vcl/mxconsts.pas:144
 msgid "An expression cannot be used for a grouping field"
 msgstr "Une expression ne peut être utilisée dans un champ groupé"
 
 #. Programmer's name for it: SOutofBounds
-#: Decision Cube/mxconsts.pas:146  Vcl/mxconsts.pas:146
+#: Decision Cube/mxconsts.pas:146  Vcl/mxconsts.pas:146
 msgid "Out of Bounds"
 msgstr "Hors limites"
 
 #. Programmer's name for it: sIDAPILangID
 #. Programmer's name for it: SIDAPILangID
 #. Programmer's name for it: sIDAPILangID
-#: Decision Cube/mxconsts.pas:147  Vcl/bdeconst.pas:47 Vcl/mxconsts.pas:147
+#: Decision Cube/mxconsts.pas:147  Vcl/bdeconst.pas:47 Vcl/mxconsts.pas:147
 msgid "0009"
 msgstr "000C"
 
@@ -1204,7 +1204,7 @@ msgstr ""
 
 #. Programmer's name for it: SDatabaseEditor
 #. Programmer's name for it: SIBDatabaseEditor
-#: Vcl/bdeconst.pas:40  Vcl/ib.pas:155
+#: Vcl/bdeconst.pas:40  Vcl/ib.pas:155
 msgid "Da&tabase Editor..."
 msgstr "Edite&ur base de données..."
 
@@ -1240,7 +1240,7 @@ msgid "Define &Parameters..."
 msgstr "Définir les &paramètres..."
 
 #. Programmer's name for it: SDisconnectDatabase
-#: Vcl/bdeconst.pas:48  Vcl/ib.pas:158
+#: Vcl/bdeconst.pas:48  Vcl/ib.pas:158
 msgid "Database is currently connected. Disconnect and continue?"
 msgstr "La base de données est connectée. Déconnecter et continuer ?"
 
@@ -1310,7 +1310,7 @@ msgstr "Fichiers index %s%s%s"
 
 #. Programmer's name for it: SNoIndexFiles
 #. Programmer's name for it: srNone
-#: Vcl/bdeconst.pas:61  Vcl/consts.pas:191
+#: Vcl/bdeconst.pas:61  Vcl/consts.pas:191
 msgid "(None)"
 msgstr "(vide)"
 
@@ -1331,7 +1331,7 @@ msgstr "Propriété DataSetField manquante"
 
 #. Programmer's name for it: SBatchExecute
 #. Programmer's name for it: SExecute
-#: Vcl/bdeconst.pas:65  Vcl/ib.pas:160
+#: Vcl/bdeconst.pas:65  Vcl/ib.pas:160
 msgid "E&xecute"
 msgstr "Exéc&uter"
 
@@ -1352,12 +1352,12 @@ msgstr "Impossible d'accéder au champ '%s' dans un filtre"
 
 #. Programmer's name for it: SUpdateSQLEditor
 #. Programmer's name for it: SIBUpdateSQLEditor
-#: Vcl/bdeconst.pas:69  Vcl/ib.pas:164
+#: Vcl/bdeconst.pas:69  Vcl/ib.pas:164
 msgid "&UpdateSQL Editor..."
 msgstr "Editeur &UpdateSQL..."
 
 #. Programmer's name for it: SNoDataSet
-#: Vcl/bdeconst.pas:70  Vcl/ib.pas:161
+#: Vcl/bdeconst.pas:70  Vcl/ib.pas:161
 msgid "No dataset association"
 msgstr "Il n'y a pas d'association de dataset"
 
@@ -1377,18 +1377,18 @@ msgid "Update failed"
 msgstr "Echec de la mise à jour"
 
 #. Programmer's name for it: SSQLGenSelect
-#: Vcl/bdeconst.pas:74  Vcl/ib.pas:162
+#: Vcl/bdeconst.pas:74  Vcl/ib.pas:162
 msgid "Must select at least one key field and one update field"
 msgstr ""
 "Vous devez sélectionner au moins un champ clé et un champ de mise à jour"
 
 #. Programmer's name for it: SSQLNotGenerated
-#: Vcl/bdeconst.pas:75  Vcl/ib.pas:163
+#: Vcl/bdeconst.pas:75  Vcl/ib.pas:163
 msgid "Update SQL statements not generated, exit anyway?"
 msgstr "Instructions de mise à jour SQL non générées, quitter quand même ?"
 
 #. Programmer's name for it: SSQLDataSetOpen
-#: Vcl/bdeconst.pas:76  Vcl/ib.pas:165
+#: Vcl/bdeconst.pas:76  Vcl/ib.pas:165
 msgid "Unable to determine field names for %s"
 msgstr "Impossible de déterminer les noms de champs pour %s"
 
@@ -1400,7 +1400,7 @@ msgstr ""
 "pour les bases locales"
 
 #. Programmer's name for it: SMissingDataSet
-#: Vcl/bdeconst.pas:78  Vcl/midconst.pas:61
+#: Vcl/bdeconst.pas:78  Vcl/midconst.pas:61
 msgid "Missing DataSet property"
 msgstr "Propriété DataSet manquante"
 
@@ -1583,7 +1583,7 @@ msgstr "Echec lors du paramétrage de l'étendue sélectionnée du calendrier"
 
 #. Programmer's name for it: SOpenFileTitle
 #. IndexFiles..OpenDialog..Title
-#: Vcl/consts.pas:15  Property Editors/ixedit.dfm:92
+#: Vcl/consts.pas:15  Property Editors/ixedit.dfm:92
 msgid "Open"
 msgstr "Ouvrir"
 
@@ -1634,13 +1634,13 @@ msgstr "Classe %s non trouvée"
 
 #. Programmer's name for it: SInvalidImage
 #. Programmer's name for it: SInvalidStreamFormat
-#: Vcl/consts.pas:25  Vcl/oleconst.pas:29
+#: Vcl/consts.pas:25  Vcl/oleconst.pas:29
 msgid "Invalid stream format"
 msgstr "Format de flux incorrect"
 
 #. Programmer's name for it: SResNotFound
 #. Programmer's name for it: sResNotFound
-#: Vcl/consts.pas:26  Vcl/webconst.pas:24
+#: Vcl/consts.pas:26  Vcl/webconst.pas:24
 msgid "Resource %s not found"
 msgstr "Ressource %s non trouvée"
 
@@ -1716,13 +1716,13 @@ msgstr "''%s'' n'est pas une valeur entière correcte"
 
 #. Programmer's name for it: SLineTooLong
 #. Programmer's name for it: SOutlineLongLine
-#: Vcl/consts.pas:41  Vcl/consts.pas:150
+#: Vcl/consts.pas:41  Vcl/consts.pas:150
 msgid "Line too long"
 msgstr "Ligne trop longue"
 
 #. Programmer's name for it: SInvalidPropertyValue
 #. Programmer's name for it: SInvalidProperty
-#: Vcl/consts.pas:42  Vcl/consts.pas:139
+#: Vcl/consts.pas:42  Vcl/consts.pas:139
 msgid "Invalid property value"
 msgstr "Valeur de propriété incorrecte"
 
@@ -2007,7 +2007,7 @@ msgstr "Un contrôle ne peut avoir lui-même comme parent"
 #. LinkFields..Button1..Caption
 #. IndexFiles..Ok..Caption
 #. PictureEditorDlg..OKButton..Caption
-#: Vcl/consts.pas:96  Vcl/consts.pas:159 Decision Cube/mxdcube.dfm:467
+#: Vcl/consts.pas:96  Vcl/consts.pas:159 Decision Cube/mxdcube.dfm:467
 #: Cube/mxdssqry.dfm:321 Property Editors/adoconed.dfm:19
 #: Editors/cdsedit.dfm:39 Editors/dbedit.dfm:140 Editors/dsadd.dfm:24
 #: Editors/dsattra.dfm:18 Editors/dsattrs.dfm:56 Editors/dsdefine.dfm:103
@@ -2034,7 +2034,7 @@ msgstr "OK"
 #. SQLEditForm..ButtonPanel..CancelButton..Caption
 #. StrEditDlg..CancelButton..Caption
 #. UpdateSQLEditForm..CancelButton..Caption
-#: Vcl/consts.pas:97  Vcl/consts.pas:160 Decision Cube/mxdcube.dfm:477
+#: Vcl/consts.pas:97  Vcl/consts.pas:160 Decision Cube/mxdcube.dfm:477
 #: Cube/mxdssqry.dfm:311 Property Editors/adoconed.dfm:30
 #: Editors/cdsedit.dfm:52 Editors/dbedit.dfm:152 Editors/dbinpreq.dfm:29
 #: Editors/dblogdlg.dfm:30 Editors/dsadd.dfm:36 Editors/dsattra.dfm:30
@@ -2046,13 +2046,13 @@ msgstr "Annuler"
 
 #. Programmer's name for it: SYesButton
 #. Programmer's name for it: SMsgDlgYes
-#: Vcl/consts.pas:98  Vcl/consts.pas:157
+#: Vcl/consts.pas:98  Vcl/consts.pas:157
 msgid "&Yes"
 msgstr "&Oui"
 
 #. Programmer's name for it: SNoButton
 #. Programmer's name for it: SMsgDlgNo
-#: Vcl/consts.pas:99  Vcl/consts.pas:158
+#: Vcl/consts.pas:99  Vcl/consts.pas:158
 msgid "&No"
 msgstr "&Non"
 
@@ -2074,7 +2074,7 @@ msgstr "&Non"
 #. SQLEditForm..ButtonPanel..HelpButton..Caption
 #. StrEditDlg..HelpButton..Caption
 #. UpdateSQLEditForm..HelpButton..Caption
-#: Vcl/consts.pas:100  Vcl/consts.pas:161 Decision Cube/mxdcube.dfm:488
+#: Vcl/consts.pas:100  Vcl/consts.pas:161 Decision Cube/mxdcube.dfm:488
 #: Cube/mxdssqry.dfm:331 Property Editors/adoconed.dfm:39
 #: Editors/cdsedit.dfm:61 Editors/dbedit.dfm:161 Editors/dboleedt.dfm:128
 #: Editors/dsadd.dfm:65 Editors/dsattra.dfm:40 Editors/dsattrs.dfm:77
@@ -2086,19 +2086,19 @@ msgstr "&Aide"
 
 #. Programmer's name for it: SCloseButton
 #. SocketForm..PopupMenu..miClose..Caption
-#: Vcl/consts.pas:101  Vcl/scktmain.dfm:320
+#: Vcl/consts.pas:101  Vcl/scktmain.dfm:320
 msgid "&Close"
 msgstr "&Fermer"
 
 #. Programmer's name for it: SIgnoreButton
 #. Programmer's name for it: SMsgDlgIgnore
-#: Vcl/consts.pas:102  Vcl/consts.pas:166
+#: Vcl/consts.pas:102  Vcl/consts.pas:166
 msgid "&Ignore"
 msgstr "I&gnorer"
 
 #. Programmer's name for it: SRetryButton
 #. Programmer's name for it: SMsgDlgRetry
-#: Vcl/consts.pas:103  Vcl/consts.pas:165
+#: Vcl/consts.pas:103  Vcl/consts.pas:165
 msgid "&Retry"
 msgstr "&Retenter"
 
@@ -2109,7 +2109,7 @@ msgstr "Abandon"
 
 #. Programmer's name for it: SAllButton
 #. Programmer's name for it: SMsgDlgAll
-#: Vcl/consts.pas:105  Vcl/consts.pas:167
+#: Vcl/consts.pas:105  Vcl/consts.pas:167
 msgid "&All"
 msgstr "&Tout"
 
@@ -2456,7 +2456,7 @@ msgstr "Alt+"
 
 #. Programmer's name for it: srUnknown
 #. Programmer's name for it: SHostUnknown
-#: Vcl/consts.pas:190  Vcl/scktcnst.pas:34
+#: Vcl/consts.pas:190  Vcl/scktcnst.pas:34
 msgid "(Unknown)"
 msgstr "(inconnu)"
 
@@ -2472,12 +2472,12 @@ msgstr ""
 "Impossible de créer un nom de méthode par défaut pour un composant sans nom"
 
 #. Programmer's name for it: SDateEncodeError
-#: Vcl/consts.pas:195  Rtl/Sys/sysconst.pas:22
+#: Vcl/consts.pas:195  Rtl/Sys/sysconst.pas:22
 msgid "Invalid argument to date encode"
 msgstr "Argument incorrect pour l'encodage de date"
 
 #. Programmer's name for it: STimeEncodeError
-#: Vcl/consts.pas:196  Rtl/Sys/sysconst.pas:21
+#: Vcl/consts.pas:196  Rtl/Sys/sysconst.pas:21
 msgid "Invalid argument to time encode"
 msgstr "Argument incorrect pour l'encodage d'heure"
 
@@ -2590,7 +2590,7 @@ msgstr "Ne peut ouvrir le Presse-papiers"
 #. Programmer's name for it: sHTTPItemDefault
 #. SQLWindow..DBGrid1..TitleFont.Name
 #. DSSQueryEditor..Pager..Dimensions..AddAgg..Font.Name
-#: Vcl/consts.pas:222  Vcl/webconst.pas:21 Decision Cube/mxdsql.dfm:21
+#: Vcl/consts.pas:222  Vcl/webconst.pas:21 Decision Cube/mxdsql.dfm:21
 #: Cube/mxdssqry.dfm:193
 msgid "Default"
 msgstr "Défaut"
@@ -2781,7 +2781,7 @@ msgstr "Normal"
 
 #. Programmer's name for it: SPropertiesVerb
 #. SocketForm..Pages..PropPage..Caption
-#: Vcl/consts.pas:271  Vcl/scktmain.dfm:31
+#: Vcl/consts.pas:271  Vcl/scktmain.dfm:31
 msgid "Properties"
 msgstr "Propriétés"
 
@@ -2832,13 +2832,13 @@ msgstr "%s erreur %d, %s"
 
 #. Programmer's name for it: sSocketRead
 #. Programmer's name for it: SReadAccess
-#: Vcl/consts.pas:282  Rtl/Sys/sysconst.pas:53
+#: Vcl/consts.pas:282  Rtl/Sys/sysconst.pas:53
 msgid "Read"
 msgstr "Lecture"
 
 #. Programmer's name for it: sSocketWrite
 #. Programmer's name for it: SWriteAccess
-#: Vcl/consts.pas:283  Rtl/Sys/sysconst.pas:54
+#: Vcl/consts.pas:283  Rtl/Sys/sysconst.pas:54
 msgid "Write"
 msgstr "Ecriture"
 
@@ -3554,7 +3554,7 @@ msgid "Delete all selected records?"
 msgstr "Supprimer tous les enregistrements sélectionnés ?"
 
 #. Programmer's name for it: SRecordNotFound
-#: Vcl/dbconsts.pas:102  Vcl/midconst.pas:56
+#: Vcl/dbconsts.pas:102  Vcl/midconst.pas:56
 msgid "Record not found"
 msgstr "Enregistrement non trouvé"
 
@@ -4339,7 +4339,7 @@ msgid "Expected return value not received"
 msgstr "Valeur de retour attendue non reçue"
 
 #. Programmer's name for it: SNoWinSock2
-#: Vcl/midconst.pas:84  Vcl/scktcnst.pas:36
+#: Vcl/midconst.pas:84  Vcl/scktcnst.pas:36
 msgid "WinSock 2 must be installed to use the socket connection"
 msgstr "WinSock 2 doit être installé pour utiliser la connexion socket"
 
@@ -4387,7 +4387,7 @@ msgid "Could not obtain OLE control window handle"
 msgstr "Impossible d'obtenir le handle de fenêtre du contrôle OLE"
 
 #. Programmer's name for it: SOleError
-#: Vcl/oleconst.pas:18  Rtl/Sys/comconst.pas:16
+#: Vcl/oleconst.pas:18  Rtl/Sys/comconst.pas:16
 msgid "OLE error %.8x"
 msgstr "Erreur OLE %.8x"
 
@@ -4398,7 +4398,7 @@ msgstr "Le variant ne référence pas un objet OLE"
 
 #. Programmer's name for it: SVarNotAutoObject
 #. Programmer's name for it: SVarNotObject
-#: Vcl/oleconst.pas:20  Rtl/Sys/comconst.pas:22
+#: Vcl/oleconst.pas:20  Rtl/Sys/comconst.pas:22
 msgid "Variant does not reference an automation object"
 msgstr "Le variant ne référence pas un objet Automation"
 
@@ -5035,7 +5035,7 @@ msgstr "Avr"
 
 #. Programmer's name for it: SShortMonthNameMay
 #. Programmer's name for it: SLongMonthNameMay
-#: Rtl/Sys/sysconst.pas:81  Rtl/Sys/sysconst.pas:94
+#: Rtl/Sys/sysconst.pas:81  Rtl/Sys/sysconst.pas:94
 msgid "May"
 msgstr "Mai"
 
@@ -5462,7 +5462,7 @@ msgstr "&Obtenir nb. de cellules"
 
 #. DimEditor..Caption
 #. FieldsEditor..Caption
-#: Decision Cube/mxdesign.dfm:6  Cube/mxdimedt.dfm:6 Property
+#: Decision Cube/mxdesign.dfm:6  Cube/mxdimedt.dfm:6 Property
 #: Editors/dsdesign.dfm:8
 msgid "Form1.Table1"
 msgstr "Form1.Table1"
@@ -5516,7 +5516,7 @@ msgstr "Ba&se :"
 #. CollectionEditor..ActionList1..AddCmd..Caption
 #. LinkFields..AddButton..Caption
 #. SocketForm..MainMenu1..miPorts..miAdd..Caption
-#: Decision Cube/mxdssqry.dfm:76  Property Editors/colnedit.dfm:189
+#: Decision Cube/mxdssqry.dfm:76  Property Editors/colnedit.dfm:189
 #: Editors/fldlinks.dfm:114 Vcl/scktmain.dfm:345
 msgid "&Add"
 msgstr "Aj&outer"
@@ -5600,7 +5600,7 @@ msgstr "Progression"
 
 #. ProgressDialog..CancelButton..Caption
 #. DataBindForm..CancelBtn..Caption
-#: Decision Cube/mxpbar.dfm:29  Property Editors/dboleedt.dfm:119
+#: Decision Cube/mxpbar.dfm:29  Property Editors/dboleedt.dfm:119
 msgid "&Cancel"
 msgstr "&Annuler"
 
@@ -5659,7 +5659,7 @@ msgstr "ToolButton3"
 #. SocketForm..PopupMenu..N1..Caption
 #. SocketForm..MainMenu1..miPorts..N3..Caption
 #. SocketForm..MainMenu1..Connections1..N2..Caption
-#: Property Editors/colnedit.dfm:183  Editors/dsdesign.dfm:136
+#: Property Editors/colnedit.dfm:183  Editors/dsdesign.dfm:136
 #: Vcl/scktmain.dfm:324 Vcl/scktmain.dfm:352 Vcl/scktmain.dfm:368
 msgid "-"
 msgstr "-"
@@ -5674,7 +5674,7 @@ msgstr "Ajouter un nouveau"
 #. FieldsEditor..LocalMenu..DeleteItem..Caption
 #. LinkFields..DeleteButton..Caption
 #. IndexFiles..GroupBox1..Delete..Caption
-#: Property Editors/colnedit.dfm:196  Editors/dboleedt.dfm:90
+#: Property Editors/colnedit.dfm:196  Editors/dboleedt.dfm:90
 #: Editors/dsdesign.dfm:157 Editors/fldlinks.dfm:123 Editors/ixedit.dfm:43
 msgid "&Delete"
 msgstr "S&upprimer"
@@ -5706,7 +5706,7 @@ msgstr "Déplacer la sélection vers le bas"
 
 #. CollectionEditor..ActionList1..SelectAllCmd..Caption
 #. UpdateSQLEditForm..FieldListPopup..miSelectAll..Caption
-#: Property Editors/colnedit.dfm:223  Editors/updsqled.dfm:210
+#: Property Editors/colnedit.dfm:223  Editors/updsqled.dfm:210
 msgid "&Select All"
 msgstr "Tout &sélectionner"
 
@@ -5732,7 +5732,7 @@ msgstr "&Remplacements paramètres :"
 
 #. DBEditForm..GroupBox1..Label4..Caption
 #. DefineField..FieldGroup..FieldNameLabel..Caption
-#: Property Editors/dbedit.dfm:49  Editors/dsdefine.dfm:148
+#: Property Editors/dbedit.dfm:49  Editors/dsdefine.dfm:148
 msgid "&Name:"
 msgstr "&Nom :"
 
@@ -5745,7 +5745,7 @@ msgstr "&Défaut"
 #. LinkFields..ClearButton..Caption
 #. IndexFiles..GroupBox1..Clear..Caption
 #. PictureEditorDlg..GroupBox1..Clear..Caption
-#: Property Editors/dbedit.dfm:99  Editors/fldlinks.dfm:132
+#: Property Editors/dbedit.dfm:99  Editors/fldlinks.dfm:132
 #: Editors/ixedit.dfm:53 Editors/picedit.dfm:94
 msgid "&Clear"
 msgstr "&Effacer"
@@ -5776,7 +5776,7 @@ msgstr "Saisie requise"
 #. SQLEditForm..ButtonPanel..OkButton..Caption
 #. StrEditDlg..OKButton..Caption
 #. UpdateSQLEditForm..OkButton..Caption
-#: Property Editors/dbinpreq.dfm:18  Editors/dblogdlg.dfm:19
+#: Property Editors/dbinpreq.dfm:18  Editors/dblogdlg.dfm:19
 #: Editors/dboleedt.dfm:109 Editors/sqledit.dfm:94 Editors/stredit.dfm:55
 #: Editors/updsqled.dfm:20
 msgid "&OK"
@@ -5894,7 +5894,7 @@ msgstr "&Dataset :"
 
 #. DefineField..LookupGroup..KeyFieldsLabel..Caption
 #. UpdateSQLEditForm..PageControl..FieldsPage..GroupBox1..Label3..Caption
-#: Property Editors/dsdefine.dfm:34  Editors/updsqled.dfm:75
+#: Property Editors/dsdefine.dfm:34  Editors/updsqled.dfm:75
 msgid "&Key Fields:"
 msgstr "Champs c&lé :"
 
@@ -6016,7 +6016,7 @@ msgstr "&Champs joints"
 
 #. IndexFiles..Caption
 #. IndexFiles..GroupBox1..Caption
-#: Property Editors/ixedit.dfm:5  Editors/ixedit.dfm:17
+#: Property Editors/ixedit.dfm:5  Editors/ixedit.dfm:17
 msgid "Index Files"
 msgstr "Fichiers index"
 
@@ -6041,19 +6041,19 @@ msgstr "Editeur d'images"
 
 #. PictureEditorDlg..GroupBox1..Load..Caption
 #. StrEditDlg..StringEditorMenu..LoadItem..Caption
-#: Property Editors/picedit.dfm:76  Editors/stredit.dfm:103
+#: Property Editors/picedit.dfm:76  Editors/stredit.dfm:103
 msgid "&Load..."
 msgstr "&Charger..."
 
 #. PictureEditorDlg..GroupBox1..Save..Caption
 #. StrEditDlg..StringEditorMenu..SaveItem..Caption
-#: Property Editors/picedit.dfm:85  Editors/stredit.dfm:107
+#: Property Editors/picedit.dfm:85  Editors/stredit.dfm:107
 msgid "&Save..."
 msgstr "Enregi&strer..."
 
 #. PictureEditorDlg..OpenDialog....OnClick
 #. PictureEditorDlg..SaveDialog....Top
-#: Property Editors/picedit.dfm:104  Editors/picedit.dfm:112
+#: Property Editors/picedit.dfm:104  Editors/picedit.dfm:112
 msgid ""
 "All (*.bmp;*.ico;*.emf;*.wmf)|*.bmp;*.ico;*.emf;*.wmf|Bitmaps (*.bmp)|*.bmp|"
 "Icons (*.ico)|*.ico|Enhanced Metafiles (*.emf)|*.emf|Metafiles (*.wmf)|*."
@@ -6105,7 +6105,7 @@ msgstr "0 lignes"
 
 #. StrEditDlg..CodeWndBtn..Caption
 #. StrEditDlg..StringEditorMenu..CodeEditorItem..Caption
-#: Property Editors/stredit.dfm:36  Editors/stredit.dfm:111
+#: Property Editors/stredit.dfm:36  Editors/stredit.dfm:111
 msgid "&Code Editor..."
 msgstr "Editeur de &code..."
 
@@ -6116,7 +6116,7 @@ msgstr "TXT"
 
 #. StrEditDlg..OpenDialog....DefaultExt
 #. StrEditDlg..SaveDialog....Left
-#: Property Editors/stredit.dfm:88  Editors/stredit.dfm:96
+#: Property Editors/stredit.dfm:88  Editors/stredit.dfm:96
 msgid ""
 "Text files (*.TXT)|*.TXT|Config files (*.SYS;*.INI)|*.SYS;*.INI|Batch files "
 "(*.BAT)|*.BAT|All files (*.*)|*.*\n"
@@ -6223,7 +6223,7 @@ msgstr "Borland Socket Server"
 #. SocketForm..Pages..PropPage..PortGroup..Caption
 #. SocketForm..Pages..StatPage..ConnectionList......Caption
 #. SocketForm..Panel1..HeaderControl1......Text
-#: Vcl/scktmain.dfm:38  Vcl/scktmain.dfm:248 Vcl/scktmain.dfm:311
+#: Vcl/scktmain.dfm:38  Vcl/scktmain.dfm:248 Vcl/scktmain.dfm:311
 msgid "Port"
 msgstr "Port"
 
@@ -6335,7 +6335,7 @@ msgstr "&Ports"
 #. SocketForm..MainMenu1..miPorts..miExit..Caption
 #: Vcl/scktmain.dfm:355 
 msgid "&Exit"
-msgstr "%Sortir"
+msgstr "&Quitter"
 
 #. SocketForm..MainMenu1..Connections1..Caption
 #: Vcl/scktmain.dfm:360 

@@ -14,7 +14,8 @@ interface
 
 uses
   Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms,
-  Dialogs, XPMan, StdCtrls, xgettext, ExtCtrls, System.UITypes;
+  Dialogs, XPMan, StdCtrls, xgettext, ExtCtrls,
+  System.UITypes; // If you get a compile error here, add System.UITypes=Types to the project's unit aliases.
 
 type
   TFormWork = class(TForm)
@@ -91,7 +92,10 @@ procedure TFormWork.Warning(WarningType: TWarningType;
                             LineNumber: Integer);
 begin
   MemoProgress.Lines.Add(Msg);
-  MemoProgress.Lines.Add(Format(_('Line: %s'),[Line]));
+  if LineNumber>0 then
+    MemoProgress.Lines.Add(Format(_('Line %d: %s'),[LineNumber,Line]))
+  else
+    MemoProgress.Lines.Add(Format(_('Line: %s'),[Line]));
   MemoProgress.Lines.Add('');
 end;
 

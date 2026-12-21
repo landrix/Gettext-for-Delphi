@@ -34,7 +34,7 @@ object FormConfig: TFormConfig
     ParentShowHint = False
     ShowHint = True
     TabOrder = 2
-    Text = '*.pas *.dfm *.c *.cpp *.inc *.rc *.dfm *.xfm *.dpr'
+    Text = '*.pas *.dfm *.fmx *.c *.cpp *.inc *.rc *.xfm *.dpr'
   end
   object CheckBoxRecurse: TCheckBox
     Left = 8

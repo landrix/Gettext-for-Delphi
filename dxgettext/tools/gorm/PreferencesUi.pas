@@ -37,6 +37,9 @@ type
     ed_MoFilename: TButtonedEdit;
     l_msgfmtexe: TLabel;
     ed_msgfmtexe: TButtonedEdit;
+    l_msgcatexe: TLabel;
+    ed_msgcatexe: TButtonedEdit;
+    b_CheckMsgCat: TButton;
     CheckBoxApplySettingsAtStartup: TCheckBox;
     CheckBoxAutoUpgrade: TCheckBox;
     grp_SaveSettings: TGroupBox;
@@ -78,6 +81,8 @@ type
     procedure ed_ExternalEditorRightButtonClick(Sender: TObject);
     procedure ed_TransRepDirRightButtonClick(Sender: TObject);
     procedure ed_msgfmtexeRightButtonClick(Sender: TObject);
+    procedure ed_msgcatexeRightButtonClick(Sender: TObject);
+    procedure b_CheckMsgCatClick(Sender: TObject);
     procedure b_DefaultClick(Sender: TObject);
     procedure cb_UseGetTextDefaultFormattingClick(Sender: TObject);
   private
@@ -88,7 +93,8 @@ type
 implementation
 
 uses
-  gnugettext, AppSettings, GoogleTranslate, Menus;
+  System.UITypes, // If you get a compile error here, add System.UITypes=Types to the project's unit aliases.
+  gnugettext, AppSettings, GoogleTranslate, Menus, xgettexttools;
 
 {$R *.dfm}
 
@@ -116,6 +122,36 @@ end;
 procedure TFormPreferences.ed_msgfmtexeRightButtonClick(Sender: TObject);
 begin
   SelectFile(ed_msgfmtexe, _('Executables (*.exe)') + '|*.exe');
+end;
+
+procedure TFormPreferences.ed_msgcatexeRightButtonClick(Sender: TObject);
+begin
+  SelectFile(ed_msgcatexe, _('Executables (*.exe)') + '|*.exe');
+end;
+
+procedure TFormPreferences.b_CheckMsgCatClick(Sender: TObject);
+var
+  Exe, FullPath, Error: string;
+  Works: Boolean;
+begin
+  // with the paths as they are in the dialog, not yet saved
+  Exe := ResolveMsgCatExe(ed_msgcatexe.Text, ed_msgfmtexe.Text);
+  if not TryFindMsgCat(Exe, FullPath) then begin
+    MessageDlg(Format(_('%s was not found.'), [Exe]), mtWarning, [mbOK], 0);
+    Exit;
+  end;
+  // it must really work as msgcat, not be e.g. msgfmt.exe or a GUI program picked by mistake
+  Screen.Cursor := crHourGlass;
+  try
+    Works := CheckMsgCatWorks(FullPath, Error);
+  finally
+    Screen.Cursor := crDefault;
+  end;
+  if Works then
+    MessageDlg(_('msgcat.exe was found and works:') + sLineBreak + FullPath, mtInformation, [mbOK], 0)
+  else
+    MessageDlg(Format(_('%s was found, but it does not work as GNU msgcat:'), [FullPath]) + sLineBreak + Error,
+      mtWarning, [mbOK], 0);
 end;
 
 procedure TFormPreferences.ed_TransRepDirRightButtonClick(Sender: TObject);
@@ -170,6 +206,7 @@ begin
   SetSetting ('Application','ExeFilename', ed_ApplicationExeFilename.Text);
   SetSetting ('Application','MoFilename', ed_MoFilename.Text);
   SetSetting ('Application','MsgFmtExe', ed_msgfmtexe.Text);
+  SetSetting ('Application','MsgCatExe', ed_msgcatexe.Text);
   SetSetting ('Application','ExternalEditorFilename', ed_ExternalEditor.Text);
   SetSetting ('Application','ExternalEditorUseLineNumbers', cb_ExternalEditorUseLineNumbers.Checked);
 
@@ -292,6 +329,7 @@ begin
   ed_ApplicationExeFilename.Text := GetSettingApplicationExeFilename;
   ed_MoFilename.Text := GetSettingApplicationMoFilename;
   ed_msgfmtexe.Text := GetSettingApplicationMsgFmtExe;
+  ed_msgcatexe.Text := GetSettingApplicationMsgCatExe;
 
   ed_ExternalEditor.Text := GetSettingApplicationExternalEditorFilename;
   cb_ExternalEditorUseLineNumbers.Checked := GetSettingApplicationExternalEditorUseLineNumbers;
@@ -331,6 +369,7 @@ begin
   TEdit_SetAutocomplete(ed_ApplicationExeFilename);
   TEdit_SetAutocomplete(ed_MoFilename);
   TEdit_SetAutocomplete(ed_msgfmtexe);
+  TEdit_SetAutocomplete(ed_msgcatexe);
   TEdit_SetAutocomplete(ed_ExternalEditor);
   TEdit_SetAutocomplete(ed_TransRepDir);
 end;

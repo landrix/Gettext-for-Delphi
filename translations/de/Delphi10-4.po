@@ -1087,7 +1087,7 @@ msgstr "&Alle"
 #. SocketForm..ActionList1..AllowXML..Caption
 #: ScktMain.dfm:426
 msgid "&Allow XML Packets"
-msgstr ""
+msgstr "Erl&aube XML-Pakete"
 
 #. SocketForm..ActionList1..ApplyAction..Caption
 #: ScktMain.dfm:396
@@ -1230,7 +1230,7 @@ msgstr "&Spalten"
 #. SocketForm..MainMenu1..Connections1..Caption
 #: ScktMain.dfm:374
 msgid "&Connections"
-msgstr ""
+msgstr "V&erbindungen"
 
 #. StandardActions..ActionList1..HelpContents1..Caption
 #: ActnRes.dfm:86
@@ -1317,7 +1317,7 @@ msgstr "&Verzeichnisse:"
 #. SocketForm..ActionList1..DisconnectAction..Caption
 #: ScktMain.dfm:402
 msgid "&Disconnect"
-msgstr ""
+msgstr "&Verbindung trennen"
 
 #. Programmer's name for it: SDomain
 #: FMX.Consts.pas:183
@@ -1359,7 +1359,7 @@ msgstr "Aus&werten"
 #. SocketForm..MainMenu1..miPorts..miExit..Caption
 #: ScktMain.dfm:369
 msgid "&Exit"
-msgstr "&Verbindungen"
+msgstr "&Beenden"
 
 #. TreeViewItems..PropGroupBox..Label5..Caption
 #: NodeEdit.dfm:154
@@ -1464,7 +1464,7 @@ msgstr "&Ignorieren"
 #. SocketForm..Pages..PropPage..TimeoutGroup..Label7..Caption
 #: ScktMain.dfm:203
 msgid "&Inactive Timeout:"
-msgstr ""
+msgstr "&Inaktivitäts-Timeout:"
 
 #. MaskForm..Label1..Caption
 #: MaskProp.dfm:26
@@ -1689,7 +1689,7 @@ msgstr "&Port"
 #. SocketForm..MainMenu1..miPorts..Caption
 #: ScktMain.dfm:357
 msgid "&Ports"
-msgstr ""
+msgstr "&Ports"
 
 #. StandardActions..ActionList1..PreviousTab1..Caption
 #: ActnRes.dfm:239
@@ -1709,7 +1709,7 @@ msgstr "&Vorheriger"
 #. SocketForm..PopupMenu..miProperties..Caption
 #: ScktMain.dfm:341
 msgid "&Properties"
-msgstr ""
+msgstr "&Eigenschaften"
 
 #. DataBindForm..Panel1..Label1..Caption
 #: DbOleEdt.dfm:29
@@ -1730,7 +1730,7 @@ msgstr "Aktual&isieren"
 #. SocketForm..ActionList1..RegisteredAction..Caption
 #: ScktMain.dfm:420
 msgid "&Registered Objects Only"
-msgstr ""
+msgstr "&Nur registrierte Objekte"
 
 #. SocketForm..ActionList1..RemovePortAction..Caption
 #: ScktMain.dfm:414
@@ -1833,7 +1833,7 @@ msgstr "&Mail senden..."
 #. SocketForm..ActionList1..ShowHostAction..Caption
 #: ScktMain.dfm:408
 msgid "&Show Host Name"
-msgstr ""
+msgstr "Zeige Ho&stname"
 
 #. DefineField..FieldGroup..SizeEditLabel..Caption
 #: DSDefine.dfm:166
@@ -1891,7 +1891,7 @@ msgstr "&Text:"
 #. SocketForm..Pages..PropPage..ThreadGroup..Label4..Caption
 #: ScktMain.dfm:112
 msgid "&Thread Cache Size:"
-msgstr ""
+msgstr "Größe des &Thread-Puffers:"
 
 #. StandardActions..ActionList1..WindowTileVertical1..Caption
 #: ActnRes.dfm:60
@@ -3235,6 +3235,9 @@ msgid ""
 "(*.bmp)|*.bmp|Icons (*.ico)|*.ico|Enhanced Metafiles "
 "(*.emf)|*.emf|Metafiles (*.wmf)|*.wmf"
 msgstr ""
+"Alle (*.bmp;*.ico;*.emf;*.wmf)|*.bmp;*.ico;*.emf;*.wmf|Bitmaps "
+"(*.bmp)|*.bmp|Symbole (*.ico)|*.ico|Enhanced-Metadateien "
+"(*.emf)|*.emf|Metadateien (*.wmf)|*.wmf"
 
 #. Programmer's name for it: SAllCommands
 #: Vcl.Consts.pas:261
@@ -7900,14 +7903,14 @@ msgstr "Spalte[%d]"
 #. Programmer's name for it: SColumnMetaDataNotSupported
 #: Data.DbxSqliteResStrs.pas:16
 msgid "ColumnMetaDataNotSupported"
-msgstr ""
+msgstr "ColumnMetaDataNotSupported"
 
 #. Programmer's name for it: SSetColumnMetaDataSupportedProperty
 #: Data.DbxSqliteResStrs.pas:17
 msgid ""
 "ColumnMetaDataSupported property must be "
 "set"
-msgstr ""
+msgstr "Die ColumnMetaDataSupported-Eigenschaft muss gesetzt sein"
 
 #. Programmer's name for it: sColumns
 #: BindCompDsnResStrs.pas:91
@@ -13076,7 +13079,7 @@ msgstr "Homepage"
 #. SocketForm..Pages..StatPage..ConnectionList......Caption
 #: ScktMain.dfm:272
 msgid "Host"
-msgstr ""
+msgstr "Host"
 
 #. Programmer's name for it: SNameHotLight
 #: Vcl.Consts.pas:439
@@ -13316,6 +13319,9 @@ msgid ""
 "inactive before being disconnected. (0 indicates "
 "infinite)"
 msgstr ""
+"Inaktivitäts-Timeout gibt an, nach wie vielen Minuten ohne Aktivität "
+"die Verbindung zu einem Client getrennt wird. (0 bedeutet kein "
+"Timeout)"
 
 #. Programmer's name for it: SIAPNoLicenseKey
 #: FMX.Consts.pas:479
@@ -13723,7 +13729,7 @@ msgstr "IntegerToString"
 #. SocketForm..Pages..PropPage..InterceptGroup..Caption
 #: ScktMain.dfm:154
 msgid "Intercept GUID"
-msgstr ""
+msgstr "Intercept-GUID"
 
 #. SocketForm..Pages..PropPage..InterceptGroup..GUIDDesc....Caption
 #: ScktMain.dfm:175
@@ -13731,6 +13737,8 @@ msgid ""
 "Intercept GUID is the GUID for a data interceptor COM object.  See "
 "help for the TSocketConnection for details."
 msgstr ""
+"Intercept GUID ist die GUID für ein Data-Interceptor-COM-Objekt.  "
+"Details siehe Hilfe zu TSocketConnection."
 
 #. Programmer's name for it: SNoRTTI
 #: Soap.SOAPConst.pas:309
@@ -15419,7 +15427,7 @@ msgstr "&IP-Version"
 #. SocketForm..Pages..StatPage..ConnectionList......Caption
 #: ScktMain.dfm:268
 msgid "IP Address"
-msgstr ""
+msgstr "IP-Adresse"
 
 #. Programmer's name for it: SPhoneIPhone
 #: FMX.Consts.pas:683
@@ -15778,7 +15786,7 @@ msgstr "Letzter"
 #. SocketForm..Pages..StatPage..ConnectionList......Caption
 #: ScktMain.dfm:276
 msgid "Last Activity"
-msgstr ""
+msgstr "Letzte Aktivität"
 
 #. Programmer's name for it: SLastName
 #: FMX.Consts.pas:619
@@ -16562,6 +16570,9 @@ msgid ""
 "service such as ftp or http. Port is the ID of the connection on "
 "which the server listens for client requests. "
 msgstr ""
+"Viele Werte von Port sind bei bestimmten Diensten wie ftp oder http "
+"per Konvention zugeordnet. Port ist die ID der Verbindung, auf der "
+"der Server auf Client-Anfragen wartet. "
 
 #. Programmer's name for it: SShortMonthNameMar
 #: System.SysConst.pas:161
@@ -22301,7 +22312,7 @@ msgstr ""
 #. Programmer's name for it: SLibraryNotFound
 #: Data.DbxSqliteResStrs.pas:14
 msgid "sqlite3.dll not found"
-msgstr ""
+msgstr "sqlite3.dll nicht gefunden"
 
 #. Programmer's name for it: SSquareCentimetersDescription
 #: System.RTLConsts.pas:265
@@ -24159,11 +24170,13 @@ msgid ""
 "Thread Cache Size is the maximum number of threads that can be reused "
 "for new client connections."
 msgstr ""
+"Thread Cache Size ist die maximale Anzahl der Threads, die für neue "
+"Client-Verbindungen wiederverwendet werden können."
 
 #. SocketForm..Pages..PropPage..ThreadGroup..Caption
 #: ScktMain.dfm:101
 msgid "Thread Caching"
-msgstr ""
+msgstr "Thread-Pufferung"
 
 #. Programmer's name for it: SThreadCreateError
 #: System.RTLConsts.pas:93
@@ -26150,7 +26163,7 @@ msgstr "Benutzername erforderlich"
 #. SocketForm..Pages..StatPage..Caption
 #: ScktMain.dfm:251
 msgid "Users"
-msgstr ""
+msgstr "Benutzer"
 
 #. Programmer's name for it: SUTF7Encoding
 #: Vcl.Consts.pas:336

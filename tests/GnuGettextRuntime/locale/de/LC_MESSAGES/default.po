@@ -1,0 +1,12 @@
+# "hello" in lower case on purpose: "Hello" is only translated by the domain bla.
+msgid ""
+msgstr ""
+"Project-Id-Version: GnuGettextRuntimeTest\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "hello"
+msgstr "Hallo"

@@ -16,7 +16,8 @@ unit runxgettext;
 interface
 
 uses
-  Classes, System.UITypes;
+  Classes,
+  System.UITypes; // If you get a compile error here, add System.UITypes=Types to the project's unit aliases.
 
 type
   TRunXGettext=

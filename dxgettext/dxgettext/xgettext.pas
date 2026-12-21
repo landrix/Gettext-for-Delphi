@@ -349,8 +349,11 @@ var
 begin
   Result := '';
   while true do begin
-    if line='' then
+    // the (next part of the) string may follow after empty lines and lines with only a comment
+    while (line='') and (FLineNr < FLines.Count) do begin
       dxreadln(line, firstline, isutf8);
+      line := trim(line);
+    end;
     extractstring(line, s);
     Result := Result + s;
     line := trim(line);
@@ -360,11 +363,19 @@ begin
       dxreadln(line, firstline, isutf8);
       line := trim(line);
       if pluscoming then begin
+        // The string ended at the end of its line, so a '+' at the start of the next line that is
+        // not empty (or only a comment) continues it.
+        while (line='') and (FLineNr < FLines.Count) do begin
+          dxreadln(line, firstline, isutf8);
+          line := trim(line);
+        end;
         if copy(line,1,1)='+' then begin
           delete (line,1,1);
           line:=trim(line);
         end else begin
-          if resourcestringmode<>1 then
+          // Another string there lacks the '+'; anything else, e.g. the semicolon on a line of
+          // its own, simply follows the string.
+          if (resourcestringmode<>1) and ((copy(line,1,1)='''') or (copy(line,1,1)='#')) then
             Warning (wtSyntaxError,_('This line is not connected with the previous line using a plus (+).'));
           break;
         end;
@@ -476,6 +487,47 @@ begin
   {$endif}
 end;
 
+// Returns the position of the first of the character codes (e.g. #8, #34 or #$7F) that come
+// before position p in line, or p if there are none: they belong to the string that continues
+// with the quote at p. They may be separated from each other and from the quote by spaces and a
+// '+', as in  #13 + 'abc'.
+function StartOfCharCodes(const line: string; p: integer): integer;
+const
+  digits = ['0'..'9'];
+  hexdigits = ['0'..'9', 'a'..'f', 'A'..'F'];
+var
+  q, last: integer;
+begin
+  Result := p;
+  while true do begin
+    // skip the spaces and a '+' between the code and what follows it
+    last := Result - 1;
+    while (last > 0) and (line[last] = ' ') do
+      dec(last);
+    if (last > 0) and (line[last] = '+') then begin
+      dec(last);
+      while (last > 0) and (line[last] = ' ') do
+        dec(last);
+    end;
+    // #$hex
+    q := last;
+    while (q > 0) and (ord(line[q]) <= 255) and (ansichar(ord(line[q])) in hexdigits) do
+      dec(q);
+    if (q > 1) and (q < last) and (line[q] = '$') and (line[q - 1] = '#') then begin
+      Result := q - 1;
+      Continue;
+    end;
+    // #decimal
+    q := last;
+    while (q > 0) and (ord(line[q]) <= 255) and (ansichar(ord(line[q])) in digits) do
+      dec(q);
+    if (q > 0) and (q < last) and (line[q] = '#') then
+      Result := q
+    else
+      Exit;
+  end;
+end;
+
 procedure TXGetText.ExtractFromPascal(const sourcefilename: string);
   procedure ApplyContext(var msgid: string);
   var
@@ -517,6 +569,8 @@ var
   domain: string;
   co:TConst;
   constident:string;
+  // an identifier on a line of its own ("sName ="), whose string starts on a following line
+  pendingident:string;
   idlength,idoffset:integer;
   idplural:boolean;
   idcontext:boolean;
@@ -534,6 +588,7 @@ begin
     definedDomain := '';
     lastcomment := '';
     resourcestringmode := 0;
+    pendingident := '';
     FLineNr := 0;
     while FLineNr < FLines.Count do begin
       dxreadln(line, firstline, isutf8);
@@ -560,19 +615,27 @@ begin
         (copy(s, 1, 5) = 'TYPE ') or
         (copy(s, 1, 12) = 'CONSTRUCTOR ') or (copy(s, 1, 11) = 'DESTRUCTOR ') then
         resourcestringmode := 0;
+      if resourcestringmode = 0 then
+        pendingident := '';
 
       if resourcestringmode<>0 then begin
         while true do begin
           line:=trim(line);
           p := pos('''', line);
-          if p = 0 then
+          if p = 0 then begin
+            // remember an identifier on a line of its own for the string on the next line
+            s := trim(line);
+            if (copy(s, length(s), 1) = '=')
+              and is_identifier(trim(copy(s, 1, length(s) - 1))) then
+              pendingident := trim(copy(s, 1, length(s) - 1))
+            else if s <> '' then
+              pendingident := '';
             break;
-
-          s := trim(copy(line, 1, p - 1));
-          // sometimes the strings start with something like #34
-          while Copy(s, Length(s) - 2, 1) = '#' do begin
-            s := Trim(Copy(s, 1, Length(s) - 3));
           end;
+
+          // the string may start with character codes like #8 or #$7F before the quote
+          p := StartOfCharCodes(line, p);
+          s := trim(copy(line, 1, p - 1));
           if copy(s, length(s), 1) = '=' then
           begin
             // Identifier probably precedes the string
@@ -588,9 +651,14 @@ begin
           end
           else
           begin
-            //*** when no '=' in line the ident is unknown (maybe a line before...)
-            constident := '';
+            // no '=' in the line: the identifier may have been on a line of its own, if nothing
+            // but the string follows it (not e.g. "sLineBreak + 'abc'")
+            if s = '' then
+              constident := pendingident
+            else
+              constident := '';
           end;
+          pendingident := '';
 
           delete(line, 1, p - 1);
           // Extract the string
@@ -923,6 +991,7 @@ begin
         inc(FLineNr);
         indent := measureindent(line);
         line := trim(line);
+        LastLineRead := line;
         if line='' then continue;  // *** ABORT IF LINE IS EMPTY ***
 
         // Check if a collection starts or ends in this line.
@@ -1017,11 +1086,19 @@ begin
         end;
 
         if indent > scope.Count then begin
-          p := pos(' ', lastline);
-          if p = 0 then s := lastline else s := copy(lastline, p + 1, maxint);
-          p := pos(':', s);
           multilinevalue := true;
-          if p = 0 then s := '' else s := copy(s, 1, p - 1);
+          if not multilinetext then
+            mvalue := '';
+          if RightStr(lastline, 3) = '= <' then
+            // the items of a collection: the collection's property name
+            s := trim(copy(lastline, 1, length(lastline) - 3))
+          else begin
+            // the name of the object, '' for the lines of a property's value
+            p := pos(' ', lastline);
+            if p = 0 then s := lastline else s := copy(lastline, p + 1, maxint);
+            p := pos(':', s);
+            if p = 0 then s := '' else s := copy(s, 1, p - 1);
+          end;
         end;
         while indent > scope.Count do begin
           scope.Add(s);
@@ -1087,6 +1164,31 @@ begin
   end;
 end;
 
+// Returns the singular of msgid, the part before the PluralSplitter, or msgid if it has no plural
+// form.
+function SingularOf(const msgid: string): string;
+var
+  p: integer;
+begin
+  p := pos(PluralSplitter, msgid);
+  if p = 0 then
+    Result := msgid
+  else
+    Result := copy(msgid, 1, p - 1);
+end;
+
+// Returns the plural form of msgid, the part after the PluralSplitter, '' if it has none.
+function PluralOf(const msgid: string): string;
+var
+  p: integer;
+begin
+  p := pos(PluralSplitter, msgid);
+  if p = 0 then
+    Result := ''
+  else
+    Result := copy(msgid, p + 1, maxint);
+end;
+
 procedure TXGetText.AddTranslation(const domain:string; const aMsgid: string;
   const Comments: string; Location: string; LineNo: integer);
 // Adds something to translate to the list
@@ -1096,6 +1198,7 @@ var
   sl: TStringList;
   dom:TXGTDomain;
   smsgid,
+  singular,
   lookupvalue:string;
 begin
   Location := MakePathLinuxRelative(Location);
@@ -1141,9 +1244,14 @@ begin
   if (e = 0) and (smsgid = IntToStr(i)) then exit;
 
   dom:=GetDomain(domain);
+  // A msgid used both without and with a plural form (_('%d file') and
+  // ngettext('%d file', '%d files', n)) must be one entry, or msgfmt refuses the file as a
+  // "duplicate message definition". So entries are looked up by their singular (with the context,
+  // which is part of it) and keyed by its first line.
+  singular:=SingularOf(smsgid);
   sl:=TStringList.Create;
   try
-    sl.Text := smsgid;
+    sl.Text := singular;
     if sl.Count=0 then
       lookupvalue:='Weird, but happens if the string contains weird ascii chars'
     else
@@ -1166,7 +1274,7 @@ begin
       it := dom.msgid.Objects[i] as TPoEntry;
 
       // Check if we found the correct one
-      if it.msgid = smsgid then
+      if SingularOf(it.msgid) = singular then
         break;
       // Check if we have scrolled past the last one
 
@@ -1189,6 +1297,19 @@ begin
     it.msgid := smsgid;
     it.IsObjectPascalFormat := IsStringObjectPascalFormat(smsgid);
     dom.order.AddObject(lookupvalue, it);
+  end else if it.msgid <> smsgid then begin
+    if it.msgid = singular then begin
+      // known so far without a plural form: the entry gets this one
+      it.msgid := smsgid;
+      it.IsObjectPascalFormat := IsStringObjectPascalFormat(smsgid);
+    end else if smsgid <> singular then
+      // two different plural forms: the first one stays
+      Warning (wtGenericWarning,
+        Format(_('The msgid "%s" is used with different plural forms, "%s" and "%s". '
+          + 'The first one is used.'),
+          [singular, PluralOf(it.msgid), PluralOf(smsgid)]),
+        LastLineRead, CurrentFilename, LineNo);
+    // else: used without a plural form now, the entry keeps its plural form
   end;
 
   if comments<>'' then
@@ -1280,6 +1401,7 @@ var
 begin
   CurrentFilename:=sourcefilename;
   FLineNr:=0;
+  LastLineRead:='';
   if ExpandFileName(CurrentFilename)<>CurrentFilename then
     CurrentFilename:=BaseDirectory+CurrentFilename;
   if Excludes.ExcludeDirectory(ExtractFilePath(CurrentFilename)) or Excludes.ExcludeFormFile(CurrentFilename) then
@@ -1578,78 +1700,317 @@ begin
     OnWarning (WarningType,msg,Line,Filename,linenumber);
 end;
 
+function DecodeRcString(const s: AnsiString; var i: integer; out HasNul: Boolean): AnsiString;
+// Returns the bytes of the string literal of an RC file that starts at s[i], after its opening
+// quote, as the resource compilers decode them: up to the closing quote, where a doubled quote is
+// one quote. i returns the index after the closing quote, or length(s)+1 if there is none.
+// Escapes that brcc32 and Microsoft's rc.exe decode alike are decoded the same way, and so are
+// those that only brcc32 knows, since it is Delphi's resource compiler: \" , \a and \A as #7,
+// \b and \B as #10 (sic), \v and \V as #11, \N and \R. An unknown escape keeps its backslash, as
+// with rc.exe (brcc32 refuses it). An octal or hex escape is one byte: up to three octal digits,
+// or up to two hex digits, as with brcc32 (rc.exe takes up to four in a wide string L"...").
+// A form feed, #12, is the PluralSplitter, so an escape for it is kept as written (\f, \F, \014,
+// \x0C ...) rather than decoded; brcc32 makes #12 of all of them.
+// The caller converts the bytes with the ANSI code page, as the resource compiler does, so that a
+// character of a multi-byte code page may be written as several escapes. A trail byte of such a
+// character that is a backslash (e.g. in code page 932) is taken for an escape, though.
+// HasNul returns True if the string contains #0, which cannot be a msgid: GNU msgfmt cuts the
+// msgid there.
+var
+  j, v, start: integer;
+  c: AnsiChar;
+  Bytes: AnsiString;
+
+  function HexValue(_c: AnsiChar): integer;
+  begin
+    case _c of
+      '0'..'9': Result:=ord(_c)-ord('0');
+      'a'..'f': Result:=ord(_c)-ord('a')+10;
+      'A'..'F': Result:=ord(_c)-ord('A')+10;
+    else
+      Result:=-1;
+    end;
+  end;
+
+begin
+  HasNul:=False;
+  Bytes:='';
+  while i<=length(s) do begin
+    c:=s[i];
+    if c='"' then begin
+      if copy(s,i+1,1)<>'"' then begin
+        inc (i);
+        break;
+      end;
+      Bytes:=Bytes+'"';
+      inc (i,2);
+    end else if (c='\') and (i<length(s)) then begin
+      start:=i;
+      c:=s[i+1];
+      inc (i,2);
+      case c of
+        '\', '"': Bytes:=Bytes+c;
+        'n', 'N': Bytes:=Bytes+#10;
+        'r', 'R': Bytes:=Bytes+#13;
+        't', 'T': Bytes:=Bytes+#9;
+        'a', 'A': Bytes:=Bytes+#7;
+        'b', 'B': Bytes:=Bytes+#10;
+        'v', 'V': Bytes:=Bytes+#11;
+        '0'..'7', 'x', 'X': begin
+          if (c='x') or (c='X') then begin
+            v:=0;
+            j:=0;
+            while (j<2) and (i<=length(s)) and (HexValue(s[i])>=0) do begin
+              v:=v*16+HexValue(s[i]);
+              inc (i);
+              inc (j);
+            end;
+          end else begin
+            v:=ord(c)-ord('0');
+            j:=1;
+            while (j<3) and (i<=length(s)) and (s[i]>='0') and (s[i]<='7') do begin
+              v:=v*8+ord(s[i])-ord('0');
+              inc (i);
+              inc (j);
+            end;
+          end;
+          v:=v and $FF;
+          if v=12 then
+            Bytes:=Bytes+copy(s,start,i-start)
+          else begin
+            if v=0 then
+              HasNul:=True;
+            Bytes:=Bytes+AnsiChar(v);
+          end;
+        end;
+      else
+        // unknown, also \f and \F
+        Bytes:=Bytes+'\'+c;
+      end;
+    end else begin
+      Bytes:=Bytes+c;
+      inc (i);
+    end;
+  end;
+  Result:=Bytes;
+end;
+
 procedure TXGetText.ExtractFromRC(const sourcefilename: string);
+// Extracts the entries of the STRINGTABLE blocks of an RC file. Comments (// and /* */) and
+// preprocessor lines (#include ...) are skipped, and so is everything outside of STRINGTABLE
+// blocks. The text before an entry's string is its name (the ID), adjacent string literals are
+// joined, and a // comment on the line where an entry's string ends is a comment for the
+// translator, as for resource strings. Warnings about an entry name the line where its string
+// starts.
+type
+  TRcState = (rsOutside, rsHeader, rsTable);
 var
   tf:TextFile;
   aline:ansistring;
-  line:string;
-  p, i:integer;
+  i, j:integer;
+  c:AnsiChar;
+  token:ansistring;
+  state:TRcState;
+  InBlockComment, InDirective:boolean;
+  // the entry being read
   ident:string;
+  bytes:ansistring;
+  comment:string;
+  HaveString, HasNul, LiteralHasNul:boolean;
+  EntryLineNr, StringEndLineNr:integer;
+  EntryLine:string;
+
+  function CleanName(const s:string):string;
+  // s without runs of white space and without commas at its ends
+  var
+    k:integer;
+  begin
+    Result:='';
+    for k:=1 to length(s) do begin
+      if (s[k]=' ') or (s[k]=#9) then begin
+        if (Result<>'') and (Result[length(Result)]<>' ') then
+          Result:=Result+' ';
+      end else
+        Result:=Result+s[k];
+    end;
+    Result:=trim(Result);
+    while copy(Result,1,1)=',' do
+      Result:=trim(copy(Result,2,maxint));
+    while copy(Result,length(Result),1)=',' do
+      Result:=trim(copy(Result,1,length(Result)-1));
+  end;
+
+  procedure FlushEntry;
+  var
+    comments, name, SavedLine:string;
+    SavedLineNr:integer;
+  begin
+    if HaveString then begin
+      name:=CleanName(ident);
+      comments:=comment;
+      if name<>'' then begin
+        if comments<>'' then
+          comments:=comments+sLineBreak;
+        comments:=comments+'Programmer''s name: '+name;
+      end;
+      // the entry is complete only at the next token, which may be on a later line: warnings,
+      // also those of AddTranslation, must name the line where its string starts
+      SavedLineNr:=FLineNr;
+      SavedLine:=LastLineRead;
+      FLineNr:=EntryLineNr;
+      LastLineRead:=EntryLine;
+      try
+        if HasNul then
+          Warning (wtSyntaxError,_('String contains #0 and was not extracted.'))
+        else
+          // the bytes are converted with the ANSI code page, as by the resource compiler
+          AddTranslation('default',RemoveNuls(string(bytes)),comments,sourcefilename,EntryLineNr);
+      finally
+        FLineNr:=SavedLineNr;
+        LastLineRead:=SavedLine;
+      end;
+    end;
+    ident:='';
+    bytes:='';
+    comment:='';
+    HaveString:=False;
+    HasNul:=False;
+  end;
+
 begin
-  // Currently, this scanner is based on the RC file that was included
-  // with DBISAM version 3. It may not work with other RC files, but
-  // if you find an RC file that it does not work with, please send that
-  // RC file to Lars@dybdahl.dk
   FileMode:=fmOpenRead;
   AssignFile (tf,sourcefilename);
   Reset (tf);
   try
     FLineNr:=0;
+    state:=rsOutside;
+    InBlockComment:=False;
+    InDirective:=False;
+    ident:='';
+    bytes:='';
+    comment:='';
+    HaveString:=False;
+    HasNul:=False;
+    EntryLineNr:=0;
+    StringEndLineNr:=0;
+    EntryLine:='';
     while not eof(tf) do begin
-      // Get next line
       readln (tf,aline);
-      line:=string(aline);
       inc (FLineNr);
-      line:=trim(line);
-      LastLineRead:=line;
-
-      if copy(line,1,1)<>'#' then begin
-        p:=pos('"',line);
-        if p<>0 then begin
-          // Find identifier in the beginning of the line
-          ident:=trim(copy(line,1,p-1));
-          if copy(ident,length(ident),1)=',' then
-            delete (ident,length(ident),1);
-          if ident<>'' then
-            ident:='Programmer''s name: '+ident;
-
-          // Find the msgid
-          delete (line,1,p);
-          i:=1;
-          while i<=length(line) do begin
-            if copy(line,i,2)='\n' then begin
-              delete (line,i,1);
-              line[i]:=#10;
+      LastLineRead:=trim(string(aline));
+      if InDirective or (not InBlockComment and (copy(LastLineRead,1,1)='#')) then begin
+        // a preprocessor line, e.g. #include, is skipped, and so is a line that continues it (after
+        // a backslash at the end); but a /* in it starts a comment, as with the resource compiler
+        InDirective:=copy(LastLineRead,length(LastLineRead),1)='\';
+        i:=1;
+        while i<=length(aline) do begin
+          if InBlockComment then begin
+            if copy(aline,i,2)='*/' then begin
+              InBlockComment:=False;
+              inc (i,2);
             end else
-            if copy(line,i,2)='\r' then begin
-              delete (line,i,1);
-              line[i]:=#13;
-            end else
-            if copy(line,i,2)='\t' then begin
-              delete (line,i,1);
-              line[i]:=#9;
-            end else
-            if copy(line,i,2)='\f' then begin
-              delete (line,i,1);
-              line[i]:=#26;
-            end else
-            if line[i]='\' then begin
-              case line[i+1] of
-                'n': line[i+1] := #10;
-                'r': line[i+1] := #13;
-                't': line[i+1] := #9;
-              end;
-              delete (line,i,1);
-            end else
-            if line[i]='"' then begin
-              delete (line,i,maxint);
-            end;
               inc (i);
+          end else if copy(aline,i,2)='//' then
+            break
+          else if copy(aline,i,2)='/*' then begin
+            InBlockComment:=True;
+            inc (i,2);
+          end else if aline[i]='"' then begin
+            j:=i+1;
+            DecodeRcString(aline,j,LiteralHasNul);
+            i:=j;
+          end else
+            inc (i);
+        end;
+        continue;
+      end;
+      i:=1;
+      while i<=length(aline) do begin
+        c:=aline[i];
+        if InBlockComment then begin
+          if copy(aline,i,2)='*/' then begin
+            InBlockComment:=False;
+            inc (i,2);
+          end else
+            inc (i);
+        end else if copy(aline,i,2)='//' then begin
+          if HaveString and (StringEndLineNr=FLineNr) and (comment='') then
+            comment:=trim(string(copy(aline,i+2,maxint)));
+          break;
+        end else if copy(aline,i,2)='/*' then begin
+          InBlockComment:=True;
+          inc (i,2);
+        end else if c='"' then begin
+          j:=i+1;
+          if state=rsTable then begin
+            // a string, or the next of adjacent ones
+            if not HaveString then begin
+              EntryLineNr:=FLineNr;
+              EntryLine:=LastLineRead;
+            end;
+            bytes:=bytes+DecodeRcString(aline,j,LiteralHasNul);
+            HasNul:=HasNul or LiteralHasNul;
+            HaveString:=True;
+            StringEndLineNr:=FLineNr;
+          end else
+            DecodeRcString(aline,j,LiteralHasNul);
+          i:=j;
+        end else if (c=' ') or (c=#9) then begin
+          if (state=rsTable) and not HaveString and (ident<>'') then
+            ident:=ident+' ';
+          inc (i);
+        end else if (c=';') and (state=rsTable) then begin
+          // brcc32 accepts a semicolon after an entry
+          inc (i);
+        end else if c in ['A'..'Z','a'..'z','0'..'9','_'] then begin
+          j:=i;
+          while (j<=length(aline)) and (aline[j] in ['A'..'Z','a'..'z','0'..'9','_']) do
+            inc (j);
+          token:=copy(aline,i,j-i);
+          i:=j;
+          if ((token='L') or (token='l')) and (copy(aline,i,1)='"') then
+            // the prefix of a wide string
+            continue;
+          case state of
+            rsOutside:
+              if SameText(string(token),'STRINGTABLE') then
+                state:=rsHeader;
+            rsHeader:
+              // LANGUAGE ..., DISCARDABLE and the like until BEGIN
+              if SameText(string(token),'BEGIN') then
+                state:=rsTable;
+            rsTable: begin
+              if HaveString then
+                FlushEntry;
+              if SameText(string(token),'END') then begin
+                state:=rsOutside;
+                ident:='';
+              end else
+                ident:=ident+string(token);
+            end;
           end;
-          AddTranslation('default',RemoveNuls(line),ident,sourcefilename, FLineNr);
+        end else begin
+          case state of
+            rsHeader:
+              if c='{' then
+                state:=rsTable;
+            rsTable: begin
+              if HaveString then
+                FlushEntry;
+              if c='}' then begin
+                state:=rsOutside;
+                ident:='';
+              end else
+                ident:=ident+string(c);
+            end;
+          end;
+          inc (i);
         end;
       end;
+      if (state=rsTable) and not HaveString and (ident<>'') then
+        ident:=ident+' ';
     end;
+    FlushEntry;
   finally
     CloseFile (tf);
   end;
@@ -1717,6 +2078,7 @@ begin
   filemasks.add ('*.dpr');
   filemasks.add ('*.xfm');
   filemasks.add ('*.dfm');
+  filemasks.add ('*.fmx');
 end;
 
 procedure TXGetText.AddKylixFilemasks;
@@ -1793,6 +2155,7 @@ procedure TXGetText.ExtractFromEXE(const sourcefilename: string);
     i,j:integer;
     ws:string;
     itemno:integer;
+    p,pend:PWideChar;
   begin
     for i:=0 to rl.Count-1 do begin
       r:=rl.Items[i];
@@ -1802,13 +2165,22 @@ procedure TXGetText.ExtractFromEXE(const sourcefilename: string);
         case r.ResType of
           rtString:
             begin
-              itemno:=0;
-              ws:=PWideChar(r.RawData);
-              while ws<>'' do begin
-                inc (itemno);
-                j:=ord(ws[1]);
-                AddTranslation('default',RemoveNuls(copy(ws,2,j)),'Resource '+r.Name+', item no. '+IntToStr(itemno),sourcefilename, FLineNr);
-                delete (ws,1,j+1);
+              // A block of the string table holds 16 strings, each a length word followed by as
+              // many characters, without #0; an unused one has the length 0.
+              p:=PWideChar(r.RawData);
+              pend:=PWideChar(PAnsiChar(r.RawData)+r.Size);
+              for itemno:=1 to 16 do begin
+                if p>=pend then
+                  break;
+                j:=ord(p^);
+                inc (p);
+                if j>pend-p then
+                  j:=pend-p;
+                if j>0 then begin
+                  SetString(ws,p,j);
+                  AddTranslation('default',RemoveNuls(ws),'Resource '+r.Name+', item no. '+IntToStr(itemno),sourcefilename, FLineNr);
+                  inc (p,j);
+                end;
               end;
             end;
         end;

@@ -7,6 +7,10 @@
   @see http://dxgettext.po.dk/
 -------------------------------------------------------------------------------}
 unit gnugettext;
+
+{$IFDEF ANDROID}
+{$I gnugettext_android.inc}
+{$ELSE}
 (**************************************************************)
 (*                                                            *)
 (*  (C) Copyright by Lars B. Dybdahl and others               *)
@@ -19,7 +23,6 @@ unit gnugettext;
 (*                Thomas Mueller (dummzeuch)                  *)
 (*                Olivier Sannier (obones)                    *)
 (*                Luebbe Onken (LO)                           *)
-(*                Michiel Spoor (gimbal2000)                  *)
 (*                                                            *)
 (*  See http://dxgettext.po.dk/ for more information          *)
 (*                                                            *)
@@ -45,6 +48,13 @@ unit gnugettext;
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 interface
+
+// Choosing the language: unless the program calls UseLanguage with a language, this unit uses
+// the LANG environment variable or else, on Windows, the user's Regional format (the format of
+// dates and numbers), which is not necessarily the language Windows displays. A program that
+// calls UseWindowsLanguageList at its start uses the first language of the user's Windows
+// language list (Settings, Language) that it has a translation for instead, as Windows itself
+// does. This is not the default, so that existing programs keep their behaviour.
 
 // If the conditional define DXGETTEXTDEBUG is defined, debugging log is activated.
 // Use DefaultInstance.DebugLogToFile() to write the log to a file.
@@ -72,11 +82,44 @@ interface
 // Tested with Rad Studio 10.2 Tokyo and 10.3.1 Rio
 {.$define dx_German_Delphi_fix}
 
-// if the conditional define dx_SupportsResources is defined the .mo files
-// can also be added to the executable as Windows resources
+// If the conditional define dx_SupportsResources is defined, the .mo files can also be linked
+// into the executable as Windows resources. The resource type is GNUGETTEXT_ followed by the
+// domain, the resource name is the language, with '__' for '@' (brcc32 allows only letters,
+// digits and '_' in names), e.g. in a .rc file compiled with brcc32 or rc.exe:
+//   DE           GNUGETTEXT_DEFAULT "locale\de\LC_MESSAGES\default.mo"
+//   PT_BR        GNUGETTEXT_DEFAULT "locale\pt_BR\LC_MESSAGES\default.mo"
+//   SR_RS__LATIN GNUGETTEXT_DELPHI  "locale\sr_RS@latin\LC_MESSAGES\delphi.mo"
+// Such a resource is used for its domain and language whatever directory the domain is bound
+// to, and GetListOfLanguages lists it.
+// Older versions of this unit used RCDATA resources named after the path of the file below the
+// directory of the executable, e.g. LOCALE_DE_DEFAULT for locale\de\LC_MESSAGES\default.mo.
+// They are still found, after the new names, unless dx_NEW_RESOURCE_NAME_ONLY is defined; the
+// compiler warns as long as it is not. GetListOfLanguages lists such a resource only if the part
+// between directory and domain has the form ll or ll_CC, since the name does not show where the
+// directory ends and the language begins (LOCALE_DE_X_DEFAULT could be de_X of the domain
+// default or de of the domain x_default).
 // Be warned: This has not been thoroughly tested.
 // Default is turned off.
 {.$define dx_SupportsResources}
+{.$define dx_NEW_RESOURCE_NAME_ONLY}
+{$IFDEF dx_SupportsResources}
+  {$IFNDEF dx_NEW_RESOURCE_NAME_ONLY}
+    {$MESSAGE WARN 'gnugettext: dx_SupportsResources still looks for resources with the old names (e.g. LOCALE_DE_DEFAULT). Rename them (e.g. DE GNUGETTEXT_DEFAULT) and define dx_NEW_RESOURCE_NAME_ONLY.'}
+  {$ENDIF}
+{$ENDIF}
+
+// With Delphi XE2 to XE7, this unit uses Vcl.Themes, so that translated controls keep their VCL
+// style hooks. That links every program that uses it against a large part of the VCL, even a
+// console program. If the conditional define dx_CONSOLE is defined, Vcl.Themes is left out.
+// Define it for a console program, e.g. in the conditional defines of its project options, and
+// build the project afterwards: a changed define does not recompile an existing gnugettext.dcu.
+// Do not define it for a program that uses VCL styles: a translated control could then get the
+// style hook of an ancestor class (e.g. a TMemo that of TCustomEdit) and be drawn wrongly.
+// Delphi 6 to XE do not use the VCL anyway, and from Delphi XE8 on the style engine finds the
+// style hooks itself, so this unit never uses Vcl.Themes there; dx_CONSOLE changes nothing for
+// them. dx_German_Delphi_fix uses the VCL (Vcl.Menus) regardless.
+// Default is turned off.
+{.$define dx_CONSOLE}
 
 {$ifdef VER140}
   // Delphi 6
@@ -195,11 +238,22 @@ interface
   {$DEFINE dx_GetStrProp_reads_unicode}
   {$DEFINE dx_has_Inline}
   {$DEFINE dx_has_LpVoid}
-  {$DEFINE dx_has_VclThemes}
+  // Up to Delphi XE7, the style engine looks up the style hook of a control by its exact class,
+  // or else takes any registered ancestor, so Proxify registers the hook of the original class
+  // for the proxy class. From XE8 on, it walks up the class parents and finds that hook itself;
+  // Vcl.Themes is then not needed, and a console program is not linked against the VCL.
+  {$if CompilerVersion < 29}
+    {$DEFINE dx_has_VclThemes}
+  {$ifend}
   {$DEFINE dx_midstr_in_AnsiStrings}
   {$DEFINE dx_has_StringBuilder}
   {$DEFINE dx_has_dotted_unitnames}
 {$ifend}
+
+{$ifdef dx_CONSOLE}
+  // a console program: no VCL style hooks to register, see above
+  {$UNDEF dx_has_VclThemes}
+{$endif dx_CONSOLE}
 
 {$ifdef dx_has_Unsafe_Warnings}
   {$WARN UNSAFE_TYPE OFF}
@@ -272,8 +326,37 @@ procedure bindtextdomain(const szDomain: DomainString; const szDirectory: Filena
 ///<summary>
 /// A LocaleName usually has the form ll_CC. Where ll is an ISO 639 two-letter language code,
 /// and CC is an ISO 3166 two-letter country code.
-/// For example, for German in Germany, ll is de, and CC is DE which results in de_DE </summary>
+/// For example, for German in Germany, ll is de, and CC is DE which results in de_DE
+/// @param LocaleName is the language to use. '' means the one given by the LANG environment
+///                   variable or else, on Windows, the user's Regional format (the format of
+///                   dates and numbers), not the language Windows displays. This is also the
+///                   language that is used when the program does not call UseLanguage.
+/// @NOTE: UseWindowsLanguageList chooses from the user's Windows language list instead. </summary>
 procedure UseLanguage(LocaleName: LanguageString);
+///<summary>
+/// Uses the first language of the user's Windows language list (Settings, Language, preferred
+/// languages; Windows 8 and later) that has a translation in the current text domain or is
+/// SourceLanguage, as Windows itself chooses the display language of a program. A translation
+/// counts if it is found for ll_CC@modifier, ll@modifier, ll_CC or ll of an entry ll-CC (as a
+/// directory, embedded with assemble or as a resource). The language set keeps the user's
+/// region (pt_BR with a translation pt) unless the translation is only found under a name that
+/// UseLanguage would not fall back to (sr@latin, fil). Without a match, the first entry of the
+/// list is used (and so the untranslated texts, as far as this domain is concerned). Before
+/// Windows 8, the list is replaced by the display language of Windows and the Regional format,
+/// in this order. If the LANG environment variable is set, it is used, as by UseLanguage('').
+/// On other systems this is UseLanguage('').
+/// Call it after bindtextdomain and textdomain, since it looks for the translations where they
+/// say, e.g. at the start of the program, before the first form is created. The language that is
+/// used without such a call is that of UseLanguage('') (the Regional format); this function has
+/// to be called explicitly, so that existing programs keep their behaviour.
+/// Do not call it from the initialization of a DLL (its .dpr block or a unit's initialization
+/// section), which runs under the loader lock: it starts the Windows Runtime, which may hang
+/// there. Call it later, e.g. from a function the host calls after loading the DLL.
+/// @param SourceLanguage is the language of the untranslated texts (the msgids), which needs
+///                       no translation, e.g. 'en': if it comes first in the list, the texts
+///                       stay untranslated, even if a translation into a later language
+///                       exists. </summary>
+procedure UseWindowsLanguageList(const SourceLanguage: LanguageString = 'en');
 function GetCurrentLanguage:LanguageString; deprecated; // use GetCurrentLocaleName instead
 ///<summary>
 /// @Returns the full locale name in the form ll_CC </summary>
@@ -288,6 +371,10 @@ function LocaleNameToLanguageCode(const ALocaleName: LanguageString): LanguageSt
 // Translates a component (form, frame etc.) to the currently selected language.
 // Put TranslateComponent(self) in the OnCreate event of all your forms.
 // See the manual for documentation on these functions
+// These functions are not thread-safe: translate, retranslate and free translated objects in
+// one thread only, normally the main thread. TranslateComponent remembers the original values
+// and hooks the translated objects so it notices when they are freed; neither that nor the
+// state of the TGnuGettextInstance it uses is protected against other threads.
 type
   TTranslator=procedure (obj:TObject) of object;
 
@@ -299,7 +386,27 @@ function TP_TryGlobalIgnoreClass (IgnClass:TClass): boolean;
 procedure TP_GlobalIgnoreClassProperty (IgnClass:TClass;const propertyname:ComponentNameString);
 procedure TP_GlobalHandleClass (HClass:TClass;Handler:TTranslator);
 procedure TP_Remember(AnObject: TObject; PropName:ComponentNameString; OldValue:TranslatedUnicodeString);
+///<summary>
+/// Translates the published string properties of a component, of the components it owns and
+/// their TStrings properties into the current language, and remembers the original values, so
+/// that RetranslateComponent can translate them again after the language has changed. The lines
+/// of a list box, combo box or memo that cannot create its window, because it has no parent
+/// window, are left untranslated.
+/// @param AnObject is the component, usually a form, frame or data module
+/// @param TextDomain is the text domain to translate with, '' for the current one (see the
+///                   function TextDomain). It is kept for all later retranslations of the
+///                   component. </summary>
 procedure TranslateComponent(AnObject: TComponent; const TextDomain:DomainString='');
+///<summary>
+/// Translates a component again into the current language, from the original values that
+/// TranslateComponent remembered, if the language has changed since the component was last
+/// translated (or always, if RetranslateOnSameLanguage is set).
+/// @param AnObject is the component, which TranslateComponent must have translated before
+/// @param TextDomain is ignored: the component is translated again with the text domain that
+///                   TranslateComponent used for it. Changing the domain alone does not
+///                   retranslate anything. The parameter remains so that existing calls still
+///                   compile.
+/// @raises EGGProgrammingError if TranslateComponent has not translated AnObject before </summary>
 procedure RetranslateComponent(AnObject: TComponent; const TextDomain:DomainString='');
 
 // Add more domains that resourcestrings can be extracted from. If a translation
@@ -349,10 +456,24 @@ const
   VCSVersion='$LastChangedRevision: 220 $';
 
 type
+  ///<summary>
+  /// The order in which gettext and ngettext search the text domains when SearchAllDomains of the
+  /// TGnuGettextInstance is True. The known domains are those bound with bindtextdomain or looked
+  /// up before, in the order in which that first happened.
+  /// sadoError: not meant to be set; searches the known domains only.
+  /// sadoCurrentFirst: the current domain, then the known domains (the default).
+  /// sadoOtherCurrentDefault: the known domains other than the current and the default domain,
+  ///                          then the current domain, then the default domain. This lets
+  ///                          another domain override the translations of these two. </summary>
   TSearchAllDomainsOrder = ( sadoError,
                              sadoCurrentFirst,
-                             sadoOtherCurentDefault);
+                             sadoOtherCurrentDefault);
 
+const
+  // The former, misspelled name of sadoOtherCurrentDefault, kept so that existing code compiles
+  sadoOtherCurentDefault = sadoOtherCurrentDefault deprecated;
+
+type
   EGnuGettext=class(Exception);
   EGGProgrammingError=class(EGnuGettext);
   EGGComponentError=class(EGnuGettext);
@@ -388,15 +509,19 @@ type
     class /// Threadsafe. Only constructor and destructor are writing to memory
     private
       doswap: boolean;
+      FPluralRule:TObject;
     public
       Users:Integer; /// Reference count. If it reaches zero, this object should be destroyed.
       constructor Create (const filename: FilenameString;
                           const Offset: int64; Size: int64;
                           const xUseMemoryMappedFiles: Boolean;
-                          const ResName: string);
+                          const ResName, ResType: string);
       destructor Destroy; override;
       function gettext(const msgid: RawUtf8String;var found:boolean): RawUtf8String; // uses mo file and utf-8
       property isSwappedArchitecture:boolean read doswap;
+      // The plural rule of the Plural-Forms header (a TPluralRule, declared in the
+      // implementation), nil if the catalogue has none or it cannot be parsed.
+      property PluralRule:TObject read FPluralRule;
     private
       N, O, T: Cardinal; /// Values defined at http://www.linuxselfhelp.com/gnu/gettext/html_chapter/gettext_6.html
       startindex,startstep:integer;
@@ -434,6 +559,13 @@ type
       procedure SetFilename (const filename:FilenameString); // Bind this domain to a specific file
       // Get information
       procedure GetListOfLanguages(list:TStrings);
+      // True if the domain has a translation for exactly langcode (no fallback to the language
+      // part), found where OpenMoFile looks: in the directory, embedded or as a resource. Always
+      // True if the domain is bound to a specific file.
+      function HasTranslation(const langcode:LanguageString):boolean;
+      // Returns in Index the plural form for Number by the Plural-Forms header of the catalogue;
+      // False if there is no catalogue or it has no usable Plural-Forms header.
+      function GetPluralIndex(Number:Integer; out Index:Integer):boolean;
       function GetTranslationProperty( const xPropertyname: ComponentNameString): TranslatedUnicodeString;
       function gettext( const msgid: RawUtf8String): RawUtf8String; // uses mo file and utf-8
     private
@@ -485,14 +617,17 @@ type
       ///  used anywhere else. </summary>
       EmptyToEmpty: Boolean;
       DesignTimeCodePage:Integer;  /// See MultiByteToWideChar() in Win32 API for documentation
-      SearchAllDomains: Boolean;  /// Should gettext and ngettext look in all other known domains after the current one
-      SearchAllDomainsOrder: TSearchAllDomainsOrder;
+      SearchAllDomains: Boolean;  /// Should gettext and ngettext also look in all other known domains
+      SearchAllDomainsOrder: TSearchAllDomainsOrder;  /// The order of that search, see TSearchAllDomainsOrder
 
       ///<summary>
       /// If LocaleName is not '', the instance will be initialized for the given language / locale </summary>
       constructor Create(LocaleName: LanguageString = '');
       destructor Destroy; override;
       procedure UseLanguage(LocaleName: LanguageString);
+      ///<summary>
+      /// See the global function UseWindowsLanguageList. </summary>
+      procedure UseWindowsLanguageList(const SourceLanguage: LanguageString = 'en');
       procedure GetListOfLanguages (const domain:DomainString; list:TStrings); // Puts list of language codes, for which there are translations in the specified domain, into list
       {$ifndef UNICODE}
       function gettext(const szMsgId: ansistring): TranslatedUnicodeString; overload; virtual;
@@ -558,6 +693,9 @@ type
       // Output all log info to this file. This may only be called once.
       procedure DebugLogToFile (const filename:FilenameString; append:boolean=false);
       procedure DebugLogPause (PauseEnabled:boolean);
+      // Writes Line to the debug log (see DebugLogToFile and OnDebugLine). Does nothing unless
+      // DXGETTEXTDEBUG is defined, like the two methods above.
+      procedure DebugWriteln(Line: string);
       property  OnDebugLine: TOnDebugLine read fOnDebugLine write fOnDebugLine; // If set, all debug output goes here
       {$ifndef UNICODE}
       // Conversion according to design-time character set
@@ -569,7 +707,9 @@ type
       property UseMemoryMappedFiles: Boolean read getUseMemoryMappedFiles write setUseMemoryMappedFiles;
       property RetranslateOnSameLanguage: Boolean read getRetranslateOnSameLanguage write setRetranslateOnSameLanguage;
     protected
-      procedure TranslateStrings (sl:TStrings;const TextDomain:DomainString);
+      // ControlSorted is True if sl belongs to a sorted list box or combo box.
+      procedure TranslateStrings (sl:TStrings;const TextDomain:DomainString;
+        ControlSorted:Boolean=False);
       {$IFDEF dx_has_WideStrings}
       procedure TranslateWideStrings (sl: TWideStrings;const TextDomain:DomainString);
       {$ENDIF dx_has_WideStrings}
@@ -602,11 +742,13 @@ type
       function TP_CreateRetranslator:TExecutable;  // Must be freed by caller!
       procedure FreeTP_ClassHandlingItems;
       function ClassIsIgnored(AClass:TClass): Boolean;
-      {$ifdef DXGETTEXTDEBUG}
-      procedure DebugWriteln(Line: string);
-      {$endif}
-      procedure TranslateProperty(AnObject: TObject; PropInfo: PPropInfo;
-        TodoList: TStrings; const TextDomain:DomainString);  // Translates a single property of an object
+      // Reads a single property of an object: returns True if it is to be changed from OldValue
+      // to NewValue
+      function TranslateProperty(AnObject: TObject; PropInfo: PPropInfo;
+        TodoList: TStrings; const TextDomain:DomainString;
+        var OldValue,NewValue:TranslatedUnicodeString):Boolean;
+      function TranslatePropertyValue(const Value:TranslatedUnicodeString;
+        const TextDomain:DomainString):TranslatedUnicodeString;
       function Getdomain( const domain: DomainString;
                           const DefaultDomainDirectory: FilenameString;
                           const LocaleName: LanguageString): TDomain;
@@ -629,7 +771,14 @@ var
 implementation
 
 {$IFDEF dx_has_dotted_unitnames}
-{$ifdef dx_has_VclThemes or dx_German_Delphi_fix}
+// $ifdef tests only one symbol, so the uses clause gets a define of its own when either is set.
+{$ifdef dx_has_VclThemes}
+  {$DEFINE dx_uses_Vcl}
+{$endif dx_has_VclThemes}
+{$ifdef dx_German_Delphi_fix}
+  {$DEFINE dx_uses_Vcl}
+{$endif dx_German_Delphi_fix}
+{$ifdef dx_uses_Vcl}
 uses
 {$ifdef dx_has_VclThemes}
   Vcl.Themes{$ifdef dx_German_Delphi_fix},{$endif}
@@ -639,13 +788,13 @@ uses
   Vcl.Menus
 {$endif dx_German_Delphi_fix}
   ;
-{$endif dx_has_VclThemes or dx_German_Delphi_fix}
+{$endif dx_uses_Vcl}
 {$ELSE ~dx_has_dotted_unitnames}
 {$ifdef dx_German_Delphi_fix}
 uses
   Consts,
   Menus;
-{$endif dx_has_VclThemes or dx_German_Delphi_fix}
+{$endif dx_German_Delphi_fix}
 {$ENDIF dx_has_dotted_unitnames}
 
 {$ifndef MSWINDOWS}
@@ -678,6 +827,11 @@ type
       obj:TObject;
       Propname:ComponentNameString;
       OldValue:TranslatedUnicodeString;
+      // For a TStrings: its Text after it was last translated, so that a retranslation can see
+      // whether the application has changed the lines since.
+      TranslatedText:string;
+      // For a TStrings: True if it belongs to a sorted list box or combo box (IsSortedControl).
+      ControlSorted:Boolean;
     end;
   TTP_Retranslator=
     class (TExecutable)
@@ -685,10 +839,70 @@ type
       Instance:TGnuGettextInstance;
       constructor Create;
       destructor Destroy; override;
-      procedure Remember (obj:TObject; PropName:ComponentNameString; OldValue:TranslatedUnicodeString);
+      procedure Remember (obj:TObject; PropName:ComponentNameString; OldValue:TranslatedUnicodeString;
+        ControlSorted:Boolean=False);
+      // Stores the Text of strs, which has just been translated, in its item.
+      procedure StringsTranslated(strs:TStrings);
       procedure Execute; override;
     private
       list:TList;
+      // The items of list that have not been released, sorted by the address of obj, so that
+      // ReleaseItemsOf finds the items of an object without scanning the whole list.
+      byObj:TList;
+      // The number of released items (obj set to nil) still in list. They are removed in one
+      // pass by RemoveReleasedItems, but not while Execute runs (executing>0), because a property
+      // setter may free a hooked object while Execute iterates over list.
+      released:Integer;
+      executing:Integer;
+      // Set by FreeWhenDone while Execute runs: Retranslate frees the retranslator once it has
+      // finished.
+      freeRequested:Boolean;
+      // Set when a setter has freed the component during its first translation (see
+      // TGnuGettextComponentMarker.Notification): TranslateComponent then frees the marker
+      // instead of inserting it.
+      componentFreed:Boolean;
+      // Adds item to list and byObj and hooks its object.
+      procedure Add(item:TTP_RetranslatorItem);
+      function FirstItemIndexOf(obj:TObject):Integer;
+      procedure ReleaseItemsOf(obj:TObject);
+      procedure RetranslateItems;
+      procedure RemoveReleasedItems;
+      // Sets the remembered properties again (Execute calls it). Returns False if a setter has
+      // freed the translated component, and with its marker this retranslator (see
+      // FreeWhenDone); the caller must then touch neither of them.
+      function Retranslate:Boolean;
+      // Frees the retranslator, or, while Execute runs, lets Retranslate free it when it has
+      // finished.
+      procedure FreeWhenDone;
+    end;
+  // What TranslateProperties does to an object after its walk: set a property to NewValue (if it
+  // still has the value OldValue that the walk read), translate the lines of a TStrings or
+  // TWideStrings, or call the special handler of its class.
+  TTP_PendingKind=(pkProperty, pkStrings, pkWideStrings, pkHandler);
+  TTP_PendingItem=
+    class (TTP_RetranslatorItem)
+      Kind:TTP_PendingKind;
+      NewValue:TranslatedUnicodeString;
+      Handler:TTranslator;
+    end;
+  // The changes that the walk of TranslateProperties has found, made after it. A setter may free
+  // objects that are still to do; since every object here is hooked, its items are then released
+  // like those of a retranslator, and skipped. It is never executed.
+  TTP_PendingChanges=
+    class (TTP_Retranslator)
+      constructor Create;
+      // Unhooks the objects that no retranslator remembers.
+      destructor Destroy; override;
+      // Raises EGGProgrammingError: the items hold new values, not values to retranslate.
+      procedure Execute; override;
+      procedure AddChange(obj:TObject; Kind:TTP_PendingKind; const PropName:ComponentNameString;
+        const OldValue,NewValue:TranslatedUnicodeString; Handler:TTranslator;
+        ControlSorted:Boolean=False);
+      // Releases the items of obj and unhooks it, unless a retranslator remembers it.
+      procedure Forget(obj:TObject);
+    private
+      function HasItemsElsewhere(obj:TObject):Boolean;
+      procedure UnhookUnremembered(obj:TObject);
     end;
   TEmbeddedFileInfo=
     class
@@ -698,7 +912,8 @@ type
   TResourceFileInfo = class
   public
     ResourceName: string;
-    constructor Create(const _ResourceName: string);
+    ResourceType: string; // '' for RT_RCDATA
+    constructor Create(const _ResourceName, _ResourceType: string);
   end;
 {$ENDIF dx_SupportsResources}
 
@@ -713,6 +928,12 @@ type
                           DebugLogger: TDebugLogger;
                           const xUseMemoryMappedFiles: Boolean): TMoFile;
       procedure ReleaseMoFile (mofile:TMoFile);
+{$IFDEF dx_SupportsResources}
+      // Adds the languages that the domain Domain in the directory Directory has as resources
+      // (see dx_SupportsResources) to list, as language codes (ll_CC).
+      procedure GetResourceLanguages(const Directory: FilenameString; const Domain: DomainString;
+        list: TStrings);
+{$ENDIF dx_SupportsResources}
     private
       basedirectory:FilenameString;
       filelist:TStringList; //Objects are TEmbeddedFileInfo. Filenames are relative to .exe file
@@ -722,13 +943,25 @@ type
       MoFilesCS:TMultiReadExclusiveWriteSynchronizer;
       MoFiles:TStringList; // Objects are filenames+offset, objects are TMoFile
       function ReadInt64 (str:TStream):int64;
+{$IFDEF dx_SupportsResources}
+      function NewResourceNameOf(const filename: FilenameString;
+        out ResType, ResName: string): Boolean;
+{$IFNDEF dx_NEW_RESOURCE_NAME_ONLY}
+      function ResourceNameOf(const filename: FilenameString): string;
+{$ENDIF dx_NEW_RESOURCE_NAME_ONLY}
+{$ENDIF dx_SupportsResources}
     end;
 
   TGnuGettextComponentMarker=
     class (TComponent)
+    protected
+      procedure Notification(AComponent:TComponent; Operation:TOperation); override;
     public
       LastLanguage:LanguageString;
       Retranslator:TExecutable;
+      // The component that TranslateComponent translates for the first time, while it does;
+      // the marker is not yet owned by it then, so it watches it with FreeNotification.
+      Translating:TComponent;
       destructor Destroy; override;
     end;
   TClassMode=
@@ -776,6 +1009,9 @@ type
     Parent: ^TClass;
   end;
 
+  // The list is kept sorted by address, so Find can do a binary search. Change it only through
+  // Find, Insert and Delete as Proxify and ReleaseDestroyedHookedObject do: the inherited Add,
+  // Remove, Sort, Exchange or Items[]:= would break the order, and Find would then miss objects.
   THookedObjects=
     class(TList)
     private
@@ -785,10 +1021,15 @@ type
 
       procedure BeforeDestructionHook;
       function GetBeforeDestructionHookAddress: Pointer;
+      procedure FreeInstanceHook;
+      function GetFreeInstanceHookAddress: Pointer;
     public
       constructor Create;
       destructor Destroy; override;
 
+      function Find(obj:TObject; var Index:Integer):Boolean;
+      // Returns the class obj was created as, also while it is hooked.
+      function OriginalClass(obj:TObject):TClass;
       procedure Proxify(obj:TObject);
       procedure Unproxify(obj:TObject);
     end;
@@ -813,6 +1054,100 @@ var
 {$endif dx_German_Delphi_fix}
   HookedObjects:THookedObjects;
   KnownRetranslators:TList;
+
+type
+  // An object that TranslateStrings works on while its setters may free it (e.g. TMemo.Lines,
+  // whose OnChange handler may free the memo's form). Only the freeing of a hooked object is
+  // noticed: ReleaseDestroyedHookedObject sets freed when it happens.
+  // Checking afterwards whether the address is still hooked would not do, since a new object
+  // may get the same address at once and be hooked in turn.
+  PFreeWatch=^TFreeWatch;
+  TFreeWatch=record
+    obj:TObject;
+    freed:Boolean;
+    next:PFreeWatch;
+  end;
+
+var
+  // The watches of the running TranslateStrings and TranslateWideStrings calls, innermost first.
+  FreeWatches:PFreeWatch=nil;
+
+// Adds watch (a local variable of the caller) to FreeWatches. The caller must remove it with
+// UnwatchFree in a finally block, so that FreeWatches never holds a watch of a finished call.
+procedure WatchFree(var watch:TFreeWatch; obj:TObject);
+begin
+  watch.obj:=obj;
+  watch.freed:=False;
+  watch.next:=FreeWatches;
+  FreeWatches:=@watch;
+end;
+
+procedure UnwatchFree(var watch:TFreeWatch);
+begin
+  FreeWatches:=watch.next;
+end;
+
+function LinesAreSorted(sl:TStrings):Boolean;
+var
+  i:Integer;
+begin
+  for i:=1 to sl.Count-1 do
+    if AnsiCompareText(sl[i-1],sl[i])>0 then begin
+      Result:=False;
+      Exit;
+    end;
+  Result:=True;
+end;
+
+// Returns True if obj has a published Boolean property Sorted that is True, as a sorted TListBox
+// or TComboBox (VCL or FireMonkey) has: it keeps the lines of its TStrings sorted, but does not
+// sort a line that is replaced.
+function IsSortedControl(obj:TObject):Boolean;
+var
+  PropInfo:PPropInfo;
+begin
+  PropInfo:=GetPropInfo(obj, 'Sorted', [tkEnumeration]);
+  Result:=(PropInfo<>nil) and (PropInfo^.PropType^.Name='Boolean') and (GetOrdProp(obj, PropInfo)<>0);
+end;
+
+// Replaces the lines of strs with those of NewLines one by one, so that they keep their
+// .Objects[], in a VCL list box or combo box also their data, and in a FireMonkey list box or
+// combo box their list items. The caller watches strs with watch, since a setter may free it.
+// ControlSorted is True if strs belongs to a sorted list box or combo box (IsSortedControl).
+// Returns False if strs must be replaced as a whole instead (and has not been freed), because:
+// - strs has not as many lines as NewLines
+// - strs is a sorted TStringList, which cannot replace a line
+// - strs belongs to a sorted list box or combo box, and the new lines are not sorted: it does
+//   not sort a replaced line
+// - its line count changes on the way, or its lines are not those of NewLines afterwards: the
+//   lines of a word-wrapped TMemo are the wrapped ones, and a setter may change the lines
+function ReplaceLines(strs,NewLines:TStrings; ControlSorted:Boolean; var watch:TFreeWatch):Boolean;
+var
+  i:Integer;
+begin
+  Result:=False;
+  if (strs.Count<>NewLines.Count) or ((strs is TStringList) and TStringList(strs).Sorted) then
+    Exit;
+  if ControlSorted and not LinesAreSorted(NewLines) then
+    Exit;
+  for i:=0 to NewLines.Count-1 do begin
+    if strs.Count<>NewLines.Count then
+      Exit;
+    if strs[i]<>NewLines[i] then begin
+      strs[i]:=NewLines[i];
+      if watch.freed then begin
+        Result:=True;
+        Exit;
+      end;
+    end;
+  end;
+  if strs.Count<>NewLines.Count then
+    Exit;
+  for i:=0 to NewLines.Count-1 do
+    if strs[i]<>NewLines[i] then
+      Exit;
+  Result:=True;
+end;
 
 // Helper functions to make the ugly ifdefs more readable
 function doGetWideStrProp(AnObject:TObject; Propname:ComponentNameString):TranslatedUnicodeString;
@@ -1204,17 +1539,24 @@ const
   IDWelsh                     = $0452;  IDXhosa                     = $0434;
   IDZulu                      = $0435;
 
-function GetWindowsLanguage: WideString;
+// Returns the language code (ll_CC) of the locale lcid. LOCALE_USER_DEFAULT is the user's
+// Regional format (the format of dates and numbers), not the language Windows displays.
+function GetWindowsLanguage(lcid: Cardinal): WideString;
 var
   langid: Cardinal;
   langcode: WideString;
-  CountryName: array[0..4] of widechar;
-  LanguageName: array[0..4] of widechar;
+  // at most 9 characters each, including the #0
+  CountryName: array[0..9] of widechar;
+  LanguageName: array[0..9] of widechar;
   works: boolean;
 begin
-  // The return value of GetLocaleInfo is compared with 3 = 2 characters and a zero
-  works := 3 = GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SISO639LANGNAME, LanguageName, SizeOf(LanguageName));
-  works := works and (3 = GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SISO3166CTRYNAME, CountryName, SizeOf(CountryName)));
+  // GetLocaleInfoW takes the size in characters and returns the number of characters including
+  // the #0, 0 if it fails. The names have 2 or 3 characters (ISO 639: de, fil; ISO 3166 or
+  // UN M.49: DE, 419).
+  works := GetLocaleInfoW(lcid, LOCALE_SISO639LANGNAME, LanguageName,
+    Length(LanguageName)) > 1;
+  works := works and (GetLocaleInfoW(lcid, LOCALE_SISO3166CTRYNAME, CountryName,
+    Length(CountryName)) > 1);
   if works then begin
     // Windows 98, Me, NT4, 2000, XP and newer
     LangCode := PWideChar(@(LanguageName[0]));
@@ -1222,7 +1564,10 @@ begin
     LangCode:=LangCode + '_' + PWideChar(@CountryName[0]);
   end else begin
     // This part should only happen on Windows 95.
-    langid := GetThreadLocale;
+    if lcid=LOCALE_USER_DEFAULT then
+      langid := GetThreadLocale
+    else
+      langid := lcid;
     case langid of
       IDBelgianDutch: langcode := 'nl_BE';
       IDBelgianFrench: langcode := 'fr_BE';
@@ -1254,6 +1599,272 @@ begin
   end;
   Result := langcode;
 end;
+
+// Returns the language Windows displays for the user (ll_CC), '' if it cannot be determined.
+function GetWindowsDisplayLanguage: WideString;
+type
+  TGetUserDefaultUILanguage = function: Word; stdcall;
+var
+  GetUserDefaultUILanguage: TGetUserDefaultUILanguage;
+begin
+  Result := '';
+  // Windows 2000 and later
+  @GetUserDefaultUILanguage := GetProcAddress(GetModuleHandle(kernel32),
+    'GetUserDefaultUILanguage');
+  if Assigned(GetUserDefaultUILanguage) then begin
+    Result := GetWindowsLanguage(GetUserDefaultUILanguage);
+    if Result = 'C' then
+      Result := '';
+  end;
+end;
+
+type
+  // An HSTRING of the Windows Runtime
+  TWinRtString = Pointer;
+
+  // Windows.Foundation.Collections.IVectorView<String>, up to the last method used. It is only
+  // received, never queried, so its IID is only given for completeness.
+  IWinRtStringVectorView = interface(IUnknown)
+    ['{2F13C006-A03A-5F69-B090-75A43E33423E}']
+    // IInspectable
+    function GetIids(out IidCount: Cardinal; out Iids: Pointer): HResult; stdcall;
+    function GetRuntimeClassName(out ClassName: TWinRtString): HResult; stdcall;
+    function GetTrustLevel(out TrustLevel: Integer): HResult; stdcall;
+    // IVectorView<String>
+    function GetAt(Index: Cardinal; out Item: TWinRtString): HResult; stdcall;
+    function get_Size(out Size: Cardinal): HResult; stdcall;
+  end;
+
+  // Windows.System.UserProfile.IGlobalizationPreferencesStatics, up to the last method used
+  IWinRtGlobalizationPreferencesStatics = interface(IUnknown)
+    ['{01BF4326-ED37-4E96-B0E9-C1340D1EA158}']
+    // IInspectable
+    function GetIids(out IidCount: Cardinal; out Iids: Pointer): HResult; stdcall;
+    function GetRuntimeClassName(out ClassName: TWinRtString): HResult; stdcall;
+    function GetTrustLevel(out TrustLevel: Integer): HResult; stdcall;
+    // IGlobalizationPreferencesStatics
+    function get_Calendars(out Value: IWinRtStringVectorView): HResult; stdcall;
+    function get_Clocks(out Value: IWinRtStringVectorView): HResult; stdcall;
+    function get_Currencies(out Value: IWinRtStringVectorView): HResult; stdcall;
+    function get_Languages(out Value: IWinRtStringVectorView): HResult; stdcall;
+  end;
+
+// Adds the user's Windows language list (Settings, Language, preferred languages) as Windows
+// language tags (e.g. 'de-DE', 'sr-Latn-RS') to list, in the user's order. It is read from
+// Windows.System.UserProfile.GlobalizationPreferences.Languages of the Windows Runtime, which
+// exists from Windows 8 on; combase.dll is loaded at runtime, so the program still runs on older
+// Windows versions, where the function returns False.
+function GetWindowsLanguageList(list: TStrings): Boolean;
+type
+  TRoInitialize = function(InitType: Integer): HResult; stdcall;
+  TRoUninitialize = procedure; stdcall;
+  TRoGetActivationFactory = function(ActivatableClassId: TWinRtString; const Iid: TGUID;
+    out Factory): HResult; stdcall;
+  TWindowsCreateString = function(Source: PWideChar; Length: Cardinal;
+    out Str: TWinRtString): HResult; stdcall;
+  TWindowsDeleteString = function(Str: TWinRtString): HResult; stdcall;
+  TWindowsGetStringRawBuffer = function(Str: TWinRtString;
+    var Length: Cardinal): PWideChar; stdcall;
+const
+  RO_INIT_MULTITHREADED = 1;
+  RPC_E_CHANGED_MODE = HResult($80010106);
+  ClassName: WideString = 'Windows.System.UserProfile.GlobalizationPreferences';
+var
+  SysDir: array[0..MAX_PATH] of WideChar;
+  Lib: HMODULE;
+  RoInitialize: TRoInitialize;
+  RoUninitialize: TRoUninitialize;
+  RoGetActivationFactory: TRoGetActivationFactory;
+  WindowsCreateString: TWindowsCreateString;
+  WindowsDeleteString: TWindowsDeleteString;
+  WindowsGetStringRawBuffer: TWindowsGetStringRawBuffer;
+  InitResult: HResult;
+  ClassId, Item: TWinRtString;
+  Statics: IWinRtGlobalizationPreferencesStatics;
+  Languages: IWinRtStringVectorView;
+  Count, i, Len: Cardinal;
+  Buf: PWideChar;
+  Tag: WideString;
+begin
+  Result := False;
+  // From the system directory only: on Windows versions without combase.dll, a search by name
+  // would also load a file of that name from the program's directory.
+  i := GetSystemDirectoryW(SysDir, MAX_PATH);
+  if (i = 0) or (i >= MAX_PATH) then
+    Exit;
+  Lib := LoadLibraryW(PWideChar(WideString(SysDir) + '\combase.dll'));
+  if Lib = 0 then
+    Exit;
+  try
+    @RoInitialize := GetProcAddress(Lib, 'RoInitialize');
+    @RoUninitialize := GetProcAddress(Lib, 'RoUninitialize');
+    @RoGetActivationFactory := GetProcAddress(Lib, 'RoGetActivationFactory');
+    @WindowsCreateString := GetProcAddress(Lib, 'WindowsCreateString');
+    @WindowsDeleteString := GetProcAddress(Lib, 'WindowsDeleteString');
+    @WindowsGetStringRawBuffer := GetProcAddress(Lib, 'WindowsGetStringRawBuffer');
+    if not Assigned(RoInitialize) or not Assigned(RoUninitialize)
+      or not Assigned(RoGetActivationFactory) or not Assigned(WindowsCreateString)
+      or not Assigned(WindowsDeleteString) or not Assigned(WindowsGetStringRawBuffer) then
+      Exit;
+    // S_OK or S_FALSE: this call initialized the thread for the Windows Runtime (or counted it
+    // once more) and must be undone. RPC_E_CHANGED_MODE: the thread already uses COM in a
+    // single-threaded apartment, which works too. Anything else: no Windows Runtime.
+    InitResult := RoInitialize(RO_INIT_MULTITHREADED);
+    if (InitResult < 0) and (InitResult <> RPC_E_CHANGED_MODE) then
+      Exit;
+    try
+      if WindowsCreateString(PWideChar(ClassName), Length(ClassName), ClassId) < 0 then
+        Exit;
+      try
+        if RoGetActivationFactory(ClassId, IWinRtGlobalizationPreferencesStatics, Statics) < 0 then
+          Exit;
+      finally
+        WindowsDeleteString(ClassId);
+      end;
+      try
+        if Statics.get_Languages(Languages) < 0 then
+          Exit;
+        if Languages.get_Size(Count) < 0 then
+          Exit;
+        i := 0;
+        while i < Count do begin
+          if Languages.GetAt(i, Item) >= 0 then
+            try
+              Len := 0;
+              Buf := WindowsGetStringRawBuffer(Item, Len);
+              SetLength(Tag, Len);
+              if Len > 0 then
+                Move(Buf^, Tag[1], Len * SizeOf(WideChar));
+              if Tag <> '' then
+                list.Add(Tag);
+            finally
+              WindowsDeleteString(Item);
+            end;
+          Inc(i);
+        end;
+        Result := True;
+      finally
+        // released before the Windows Runtime is uninitialized
+        Languages := nil;
+        Statics := nil;
+      end;
+    finally
+      if InitResult >= 0 then
+        RoUninitialize;
+    end;
+  finally
+    FreeLibrary(Lib);
+  end;
+end;
+
+// Returns the gettext form (ll_CC, ll_CC@modifier) of a Windows language tag (BCP 47, e.g.
+// 'de-DE', 'sr-Latn-RS', 'zh-Hans-CN'): the script Latn becomes the modifier @latin and Cyrl
+// @cyrillic, as in sr_RS@latin; zh-Hans and zh-Hant without a region become zh_CN and zh_TW;
+// other scripts, variants and extensions are dropped.
+function LanguageTagToCode(const Tag: WideString): LanguageString;
+var
+  rest, part, lang, script, region: string;
+  p: Integer;
+begin
+  rest := Tag;
+  lang := '';
+  script := '';
+  region := '';
+  while rest <> '' do begin
+    p := Pos('-', rest);
+    if p = 0 then begin
+      part := rest;
+      rest := '';
+    end else begin
+      part := Copy(rest, 1, p - 1);
+      Delete(rest, 1, p);
+    end;
+    if lang = '' then
+      lang := LowerCase(part)
+    else if Length(part) = 1 then
+      // an extension (-u-..., -x-...) follows
+      Break
+    else if (Length(part) = 4) and (script = '') and (region = '') then
+      script := LowerCase(part)
+    else if (region = '') and ((Length(part) = 2)
+      or ((Length(part) = 3) and (part[1] >= '0') and (part[1] <= '9'))) then
+      region := UpperCase(part);
+    // anything else is a variant, which is ignored
+  end;
+  if lang = 'no' then
+    lang := 'nb';
+  if (lang = 'zh') and (region = '') then begin
+    if script = 'hans' then
+      region := 'CN'
+    else if script = 'hant' then
+      region := 'TW';
+  end;
+  Result := lang;
+  if region <> '' then
+    Result := Result + '_' + region;
+  if script = 'latn' then
+    Result := Result + '@latin'
+  else if script = 'cyrl' then
+    Result := Result + '@cyrillic';
+end;
+
+// Returns the language part of a language code (ll of ll_CC.codeset@modifier).
+function LanguagePart(const code: LanguageString): LanguageString;
+var
+  i: Integer;
+begin
+  Result := code;
+  for i := 1 to Length(Result) do
+    if (Result[i] = '_') or (Result[i] = '.') or (Result[i] = '@') then begin
+      Result := Copy(Result, 1, i - 1);
+      Break;
+    end;
+end;
+
+type
+  // Returns True if there is a translation for exactly langcode, see TDomain.HasTranslation.
+  TTranslationExistsFunc = function(const langcode: LanguageString): Boolean of object;
+
+// Returns the language to pass to UseLanguage for the language code (ll_CC@modifier) of the user,
+// if there is a translation for it: HasTranslation is asked for ll_CC@modifier, ll@modifier,
+// ll_CC and ll, in the order of GNU gettext. Returns code itself if the translation found is
+// code or the two-letter ll, which TDomain.OpenMoFile falls back to by itself, so that the
+// user's region (e.g. pt_BR with a translation pt) is kept; otherwise the name of the translation
+// found (sr@latin, fil). Returns code also if there is no translation but code is the language
+// of the untranslated texts (SourceLanguage), and '' if neither.
+function FindTranslationFor(const code, SourceLanguage: LanguageString;
+  HasTranslation: TTranslationExistsFunc): LanguageString;
+var
+  lang, modifier, withoutModifier: LanguageString;
+  p: Integer;
+  procedure Check(const name: LanguageString);
+  begin
+    if (Result = '') and HasTranslation(name) then
+      Result := name;
+  end;
+begin
+  Result := '';
+  lang := LanguagePart(code);
+  p := Pos('@', code);
+  if p > 0 then begin
+    modifier := Copy(code, p, MaxInt);
+    withoutModifier := Copy(code, 1, p - 1);
+  end else begin
+    modifier := '';
+    withoutModifier := code;
+  end;
+  Check(code);
+  if modifier <> '' then begin
+    Check(lang + modifier);
+    Check(withoutModifier);
+  end;
+  Check(lang);
+  if Result = '' then begin
+    if SameText(lang, LanguagePart(SourceLanguage)) then
+      Result := code;
+  end else if (Result = lang) and (Length(lang) = 2) then
+    Result := code;
+end;
 {$endif}
 
 {$ifndef UNICODE}
@@ -1266,6 +1877,11 @@ end;
 function GetTranslatorNameAndEmail:TranslatedUnicodeString;
 begin
   Result:=DefaultInstance.GetTranslatorNameAndEmail;
+end;
+
+procedure UseWindowsLanguageList(const SourceLanguage: LanguageString);
+begin
+  DefaultInstance.UseWindowsLanguageList(SourceLanguage);
 end;
 
 procedure UseLanguage(LocaleName: LanguageString);
@@ -1387,6 +2003,353 @@ begin
 end;
 
 { TDomain }
+
+(*****************************************************************************)
+(*                                                                           *)
+(*  PLURAL-FORMS                                                             *)
+(*                                                                           *)
+(*****************************************************************************)
+
+// The Plural-Forms header of a catalogue, e.g. for Romanian
+//   Plural-Forms: nplurals=3; plural=(n==1 ? 0 : (n==0 || (n%100>0 && n%100<20)) ? 1 : 2);
+// gives the number of plural forms and a C expression in n that selects the msgstr[] for a
+// number. The expression is compiled once into a tree of TPluralNode, as GNU gettext does,
+// with its operators: ?:, ||, &&, == !=, < > <= >=, + -, * / %, ! and parentheses.
+
+type
+  TPluralOp=(poNumber, poN, poNot, poMul, poDiv, poMod, poAdd, poSub, poLess, poGreater,
+    poLessEqual, poGreaterEqual, poEqual, poNotEqual, poAnd, poOr, poCondition);
+
+  TPluralNode=
+    class
+      Op:TPluralOp;
+      Value:Int64; // for poNumber
+      Args:array[0..2] of TPluralNode;
+      destructor Destroy; override;
+      // Returns the value of the expression for n. Sets DivByZero on a division by zero.
+      function Eval(n:Int64; var DivByZero:boolean):Int64;
+    end;
+
+  TPluralRule=
+    class
+      NPlurals:integer;
+      Root:TPluralNode;
+      destructor Destroy; override;
+      // Returns the index of the plural form for Number, 0 if the expression gives an index
+      // that does not exist or divides by zero (as GNU gettext does).
+      function Index(Number:Integer):Integer;
+    end;
+
+destructor TPluralNode.Destroy;
+var
+  i:integer;
+begin
+  for i:=0 to 2 do
+    Args[i].Free;
+  inherited;
+end;
+
+// The values are computed as GNU gettext does on Windows, as unsigned long of 32 bits: every
+// result is reduced to 32 bits, so that n-1 for n=0 is 4294967295, comparisons are unsigned, and
+// a multiplication wraps instead of raising EIntOverflow (this unit is compiled with {$Q+}).
+{$Q-,R-}
+function TPluralNode.Eval(n:Int64; var DivByZero:boolean):Int64;
+var
+  r:Int64;
+begin
+  case Op of
+    poNumber: Result:=Value;
+    poN: Result:=n;
+    poNot: Result:=Ord(Args[0].Eval(n,DivByZero)=0);
+    poAnd: Result:=Ord((Args[0].Eval(n,DivByZero)<>0) and (Args[1].Eval(n,DivByZero)<>0));
+    poOr: Result:=Ord((Args[0].Eval(n,DivByZero)<>0) or (Args[1].Eval(n,DivByZero)<>0));
+    poCondition:
+      if Args[0].Eval(n,DivByZero)<>0 then
+        Result:=Args[1].Eval(n,DivByZero)
+      else
+        Result:=Args[2].Eval(n,DivByZero);
+  else
+    // both operands are in 0..$FFFFFFFF, so their product fits into an Int64 only as long as it
+    // stays below 2^63; the low 32 bits are right either way
+    Result:=Args[0].Eval(n,DivByZero);
+    r:=Args[1].Eval(n,DivByZero);
+    case Op of
+      poMul: Result:=(Result*r) and $FFFFFFFF;
+      poDiv, poMod:
+        if r=0 then begin
+          DivByZero:=True;
+          Result:=0;
+        end else if Op=poDiv then
+          Result:=Result div r
+        else
+          Result:=Result mod r;
+      poAdd: Result:=(Result+r) and $FFFFFFFF;
+      poSub: Result:=(Result-r) and $FFFFFFFF;
+      poLess: Result:=Ord(Result<r);
+      poGreater: Result:=Ord(Result>r);
+      poLessEqual: Result:=Ord(Result<=r);
+      poGreaterEqual: Result:=Ord(Result>=r);
+      poEqual: Result:=Ord(Result=r);
+      poNotEqual: Result:=Ord(Result<>r);
+    end;
+  end;
+end;
+{$Q+,R+}
+
+destructor TPluralRule.Destroy;
+begin
+  Root.Free;
+  inherited;
+end;
+
+function TPluralRule.Index(Number:Integer):Integer;
+var
+  DivByZero:boolean;
+  r:Int64;
+begin
+  DivByZero:=False;
+  // as the plural form functions of the table, which use abs(); at most 2^31, so it is a
+  // value of 32 bits, see TPluralNode.Eval
+  r:=Root.Eval(abs(Int64(Number)),DivByZero);
+  if DivByZero or (r>=NPlurals) then
+    Result:=0
+  else
+    Result:=Integer(r);
+end;
+
+type
+  // Recursive descent parser for the plural expression. It does not raise exceptions (a
+  // translator's typo must not stop the program in the debugger): on an error, Failed is set and
+  // the functions return nil.
+  TPluralParser=
+    class
+      s:RawUtf8String;
+      p:integer;
+      Failed:boolean;
+      procedure SkipSpaces;
+      // True and skips Token if it comes next
+      function Take(const Token:RawUtf8String):boolean;
+      function NewNode(Op:TPluralOp; a0,a1,a2:TPluralNode):TPluralNode;
+      function ParseCondition:TPluralNode;
+      function TakeOperator(Level:integer; out Op:TPluralOp):boolean;
+      function ParseBinary(Level:integer):TPluralNode;
+      function ParseUnary:TPluralNode;
+    end;
+
+procedure TPluralParser.SkipSpaces;
+begin
+  while (p<=Length(s)) and (s[p] in [' ',#9,#10,#13]) do
+    Inc(p);
+end;
+
+function TPluralParser.Take(const Token:RawUtf8String):boolean;
+begin
+  SkipSpaces;
+  Result:=Copy(s,p,Length(Token))=Token;
+  if Result then
+    Inc(p,Length(Token));
+end;
+
+function TPluralParser.NewNode(Op:TPluralOp; a0,a1,a2:TPluralNode):TPluralNode;
+begin
+  if Failed or ((Op>=poMul) and ((a0=nil) or (a1=nil))) or ((Op=poNot) and (a0=nil))
+    or ((Op=poCondition) and (a2=nil)) then begin
+    Failed:=True;
+    a0.Free;
+    a1.Free;
+    a2.Free;
+    Result:=nil;
+  end else begin
+    Result:=TPluralNode.Create;
+    Result.Op:=Op;
+    Result.Args[0]:=a0;
+    Result.Args[1]:=a1;
+    Result.Args[2]:=a2;
+  end;
+end;
+
+function TPluralParser.ParseCondition:TPluralNode;
+var
+  c,a,b:TPluralNode;
+begin
+  c:=ParseBinary(0);
+  if Failed or not Take('?') then begin
+    Result:=c;
+    exit;
+  end;
+  a:=ParseCondition;
+  if not Take(':') then
+    Failed:=True;
+  b:=ParseCondition;
+  Result:=NewNode(poCondition,c,a,b);
+end;
+
+// The binary operators by level, from the lowest precedence: || && == != relational + - * / %
+// Returns True and the operator in Op if one of level Level comes next, and skips it.
+function TPluralParser.TakeOperator(Level:integer; out Op:TPluralOp):boolean;
+begin
+  Result:=True;
+  Op:=poOr;
+  case Level of
+    0: Result:=Take('||');
+    1: begin Op:=poAnd; Result:=Take('&&'); end;
+    2: if Take('==') then Op:=poEqual else if Take('!=') then Op:=poNotEqual else Result:=False;
+    3: if Take('<=') then Op:=poLessEqual else if Take('>=') then Op:=poGreaterEqual
+       else if Take('<') then Op:=poLess else if Take('>') then Op:=poGreater else Result:=False;
+    4: if Take('+') then Op:=poAdd else if Take('-') then Op:=poSub else Result:=False;
+  else
+    if Take('*') then Op:=poMul else if Take('/') then Op:=poDiv
+    else if Take('%') then Op:=poMod else Result:=False;
+  end;
+end;
+
+function TPluralParser.ParseBinary(Level:integer):TPluralNode;
+var
+  r:TPluralNode;
+  Op:TPluralOp;
+begin
+  if Level>5 then begin
+    Result:=ParseUnary;
+    exit;
+  end;
+  Result:=ParseBinary(Level+1);
+  while (not Failed) and TakeOperator(Level,Op) do begin
+    r:=ParseBinary(Level+1);
+    Result:=NewNode(Op,Result,r,nil);
+  end;
+end;
+
+function TPluralParser.ParseUnary:TPluralNode;
+var
+  v:Int64;
+begin
+  Result:=nil;
+  if Take('!') then
+    Result:=NewNode(poNot,ParseUnary,nil,nil)
+  else if Take('(') then begin
+    Result:=ParseCondition;
+    if not Take(')') then begin
+      Failed:=True;
+      FreeAndNil(Result);
+    end;
+  end else if Take('n') then
+    Result:=NewNode(poN,nil,nil,nil)
+  else if (p<=Length(s)) and (s[p] in ['0'..'9']) then begin
+    v:=0;
+    while (p<=Length(s)) and (s[p] in ['0'..'9']) and (v<100000000) do begin
+      v:=v*10+Ord(s[p])-Ord('0');
+      Inc(p);
+    end;
+    if (p<=Length(s)) and (s[p] in ['0'..'9']) then
+      Failed:=True
+    else begin
+      Result:=NewNode(poNumber,nil,nil,nil);
+      if Result<>nil then
+        Result.Value:=v;
+    end;
+  end else
+    Failed:=True;
+end;
+
+// Returns s with the ASCII letters in upper case, byte by byte: s is UTF-8, which uppercase would
+// convert to and from UTF-16 in Unicode Delphi versions, so that the byte positions changed.
+function AsciiUpperCase(const s:RawUtf8String):RawUtf8String;
+var
+  i:integer;
+begin
+  Result:=s;
+  for i:=1 to Length(Result) do
+    if Result[i] in ['a'..'z'] then
+      Result[i]:=AnsiChar(Ord(Result[i])-32);
+end;
+
+// Returns the byte position of Sub in s, 0 if it is not there (Pos would convert UTF-8 strings,
+// see AsciiUpperCase).
+function BytePos(const Sub,s:RawUtf8String):integer;
+var
+  i:integer;
+begin
+  for i:=1 to Length(s)-Length(Sub)+1 do
+    if Copy(s,i,Length(Sub))=Sub then begin
+      Result:=i;
+      exit;
+    end;
+  Result:=0;
+end;
+
+// Returns the plural rule of the Plural-Forms entry in Header (the msgstr of the empty msgid of
+// a catalogue), nil if there is none or it cannot be parsed.
+function ParsePluralForms(const Header:RawUtf8String):TPluralRule;
+var
+  line,u:RawUtf8String;
+  i,np:integer;
+  parser:TPluralParser;
+  root:TPluralNode;
+begin
+  Result:=nil;
+  // the line with the entry
+  u:=AsciiUpperCase(Header);
+  i:=BytePos('PLURAL-FORMS:',u);
+  if (i=0) or ((i>1) and (Header[i-1]<>#10)) then
+    exit;
+  line:=Copy(Header,i+13,maxint);
+  i:=BytePos(#10,line);
+  if i>0 then
+    line:=Copy(line,1,i-1);
+  u:=AsciiUpperCase(line);
+  // nplurals=<number>
+  i:=BytePos('NPLURALS',u);
+  if i=0 then
+    exit;
+  Inc(i,8);
+  while (i<=Length(line)) and (line[i] in [' ',#9]) do
+    Inc(i);
+  if (i>Length(line)) or (line[i]<>'=') then
+    exit;
+  Inc(i);
+  while (i<=Length(line)) and (line[i] in [' ',#9]) do
+    Inc(i);
+  np:=0;
+  while (i<=Length(line)) and (line[i] in ['0'..'9']) and (np<1000) do begin
+    np:=np*10+Ord(line[i])-Ord('0');
+    Inc(i);
+  end;
+  if np<1 then
+    exit;
+  // plural=<expression>[;]
+  i:=BytePos('PLURAL=',u);
+  if i=0 then
+    exit;
+  parser:=TPluralParser.Create;
+  try
+    parser.s:=line;
+    parser.p:=i+7;
+    root:=parser.ParseCondition;
+    parser.SkipSpaces;
+    if (not parser.Failed) and (parser.p<=Length(line)) and (line[parser.p]=';') then
+      Inc(parser.p);
+    parser.SkipSpaces;
+    if parser.Failed or (root=nil) or (parser.p<=Length(line)) then
+      root.Free
+    else begin
+      Result:=TPluralRule.Create;
+      Result.NPlurals:=np;
+      Result.Root:=root;
+    end;
+  finally
+    parser.Free;
+  end;
+end;
+
+function TDomain.GetPluralIndex(Number: Integer; out Index: Integer): boolean;
+begin
+  Index := 0;
+  if Enabled and (mofile=nil) and (not OpenHasFailedBefore) then
+    OpenMoFile;
+  Result := (mofile<>nil) and (mofile.PluralRule<>nil);
+  if Result then
+    Index := TPluralRule(mofile.PluralRule).Index(Number);
+end;
 
 procedure TDomain.CloseMoFile;
 begin
@@ -1721,11 +2684,36 @@ begin
     Result:=3;
 end;
 
+// Returns langcode, the name of a language directory, in the usual form of gettext: the language
+// in lower case and the territory after '_' in upper case, e.g. 'pt_BR', as getlanguagename in
+// languagecodes.pas expects it. A codeset after '.' or a modifier after '@' stays as it is.
+function NormalizeLanguageCode(const langcode:LanguageString):LanguageString;
+var
+  i:integer;
+  territory:boolean;
+begin
+  Result:=langcode;
+  territory:=false;
+  for i:=1 to Length(Result) do
+    case Result[i] of
+      '.', '@':
+        Break;
+      '_':
+        territory:=true;
+      'A'..'Z':
+        if not territory then
+          Result[i]:=Chr(Ord(Result[i])+Ord('a')-Ord('A'));
+      'a'..'z':
+        if territory then
+          Result[i]:=Chr(Ord(Result[i])-Ord('a')+Ord('A'));
+    end;
+end;
+
 procedure TDomain.GetListOfLanguages(list: TStrings);
 var
   sr:TSearchRec;
   more:boolean;
-  filename, path:FilenameString;
+  filename, origname, path:FilenameString;
   langcode:LanguageString;
   i, j:integer;
 begin
@@ -1738,7 +2726,7 @@ begin
       if (sr.Attr and faDirectory<>0) and (sr.name<>'.') and (sr.name<>'..') then begin
         filename := Directory + sr.Name + PathDelim + 'LC_MESSAGES' + PathDelim + domain + '.mo';
         if fileexists(filename) then begin
-          langcode:=lowercase(sr.name);
+          langcode:=NormalizeLanguageCode(sr.name);
           if list.IndexOf(langcode)=-1 then
             list.Add(langcode);
         end;
@@ -1751,7 +2739,8 @@ begin
 
   // Iterate through embedded files
   for i:=0 to FileLocator.filelist.Count-1 do begin
-    filename:=FileLocator.basedirectory+FileLocator.filelist.Strings[i];
+    origname:=FileLocator.basedirectory+FileLocator.filelist.Strings[i];
+    filename:=origname;
     path:=Directory;
     {$ifdef MSWINDOWS}
     path:=uppercase(path);
@@ -1764,13 +2753,30 @@ begin
       path:=uppercase(path);
       {$endif}
       if MidStr(filename,length(filename)-length(path)+1,length(path))=path then begin
-        langcode:=lowercase(MidStr(filename,j+1,length(filename)-length(path)-j));
-        langcode:=LeftStr(langcode,3)+uppercase(MidStr(langcode,4,maxint));
+        // from the name as it was embedded, since filename may have been made upper case
+        langcode:=NormalizeLanguageCode(MidStr(origname,j+1,length(origname)-length(path)-j));
         if list.IndexOf(langcode)=-1 then
           list.Add(langcode);
       end;
     end;
   end;
+
+  {$IFDEF dx_SupportsResources}
+  // Iterate through the resources
+  FileLocator.GetResourceLanguages(Directory, domain, list);
+  {$ENDIF dx_SupportsResources}
+end;
+
+function TDomain.HasTranslation(const langcode: LanguageString): boolean;
+var
+  filename: FilenameString;
+begin
+  if SpecificFilename<>'' then begin
+    Result:=True;
+    exit;
+  end;
+  filename := Directory + langcode + PathDelim + 'LC_MESSAGES' + PathDelim + domain + '.mo';
+  Result := FileLocator.FileExists(filename) or fileexists(filename);
 end;
 
 procedure TDomain.SetFilename(const filename: FilenameString);
@@ -2031,7 +3037,7 @@ begin
     Result := dgettext( curmsgdomain,
                         szMsgId);
   end
-  else if ( SearchAllDomainsOrder = sadoOtherCurentDefault) then
+  else if ( SearchAllDomainsOrder = sadoOtherCurrentDefault) then
   begin
     //*** find Default and current selected domain
     for i := 0 to domainlist.Count - 1 do
@@ -2074,22 +3080,21 @@ begin
       end;
     end;
 
-    if ( SearchAllDomainsOrder = sadoOtherCurentDefault) then
+    if ( SearchAllDomainsOrder = sadoOtherCurrentDefault) then
     begin
-      //*** Translate with current domain
-      if ( ( Result = szMsgId) and
-           ( lDomainCurrentIndex > -1)) then
+      //*** Translate with current domain, even if it is not in domainlist yet:
+      //*** textdomain does not add it there, only bindtextdomain and the first lookup do
+      if ( Result = szMsgId) then
       begin
-        Result := dgettext( domainlist.Strings[ lDomainCurrentIndex],
+        Result := dgettext( curmsgdomain,
                             szMsgId);
       end;
 
       //*** Translate with default Domain
       if ( ( Result = szMsgId) and
-           ( lDomainDefaultIndex > -1) and
-           ( lDomainDefaultIndex <> lDomainCurrentIndex)) then
+           ( curmsgdomain <> DefaultTextDomain)) then
       begin
-        Result := dgettext( domainlist.Strings[ lDomainDefaultIndex],
+        Result := dgettext( DefaultTextDomain,
                             szMsgId);
       end;
     end;
@@ -2301,6 +3306,7 @@ procedure TGnuGettextInstance.TranslateComponent(AnObject: TComponent;
   const TextDomain: DomainString);
 var
   comp:TGnuGettextComponentMarker;
+  outerRetranslator:TExecutable;
 begin
   {$ifdef DXGETTEXTDEBUG}
   DebugWriteln ('======================================================================');
@@ -2308,10 +3314,40 @@ begin
   {$endif}
   comp:=AnObject.FindComponent('GNUgettextMarker') as TGnuGettextComponentMarker;
   if comp=nil then begin
+    // Remembering the original values needs HookedObjects and KnownRetranslators, which
+    // the finalization section of this unit frees.
+    if HookedObjects=nil then
+      raise EGGProgrammingError.Create ('TranslateComponent was called after gnugettext had been finalized.');
     comp:=TGnuGettextComponentMarker.Create (nil);
     comp.Name:='GNUgettextMarker';
+    // Set if this is called while another TranslateComponent runs, e.g. by an OnChange handler
+    // that creates and translates a form. The other one must go on remembering into its own
+    // retranslator afterwards.
+    outerRetranslator:=TP_Retranslator;
     comp.Retranslator:=TP_CreateRetranslator;
-    TranslateProperties (AnObject, TextDomain);
+    // A property setter may free AnObject while it is being translated, e.g. through an
+    // OnChange handler.
+    comp.Translating:=AnObject;
+    AnObject.FreeNotification(comp);
+    try
+      TranslateProperties (AnObject, TextDomain);
+    except
+      TP_Retranslator:=outerRetranslator;
+      // Do not leave a marker behind that is in no component and still watches AnObject.
+      if not TTP_Retranslator(comp.Retranslator).componentFreed then
+        AnObject.RemoveFreeNotification(comp);
+      comp.Free;
+      raise;
+    end;
+    TP_Retranslator:=outerRetranslator;
+    if TTP_Retranslator(comp.Retranslator).componentFreed then begin
+      // AnObject has been freed, so there is nothing to retranslate, and nothing to insert
+      // comp into.
+      comp.Free;
+      Exit;
+    end;
+    comp.Translating:=nil;
+    AnObject.RemoveFreeNotification(comp);
     AnObject.InsertComponent(comp);
     {$ifdef DXGETTEXTDEBUG}
     DebugWriteln ('This is the first time, that this component has been translated. A retranslator component has been created for this component.');
@@ -2341,15 +3377,53 @@ begin
   {$endif}
 end;
 
-procedure TGnuGettextInstance.TranslateProperty (AnObject:TObject; PropInfo:PPropInfo; TodoList:TStrings; const TextDomain:DomainString);
+function PropertyError(const ClassName,PropName,Reason:string):EGGComponentError;
+begin
+  Result:=EGGComponentError.Create ('Property cannot be translated.'+sLineBreak+
+    'Add TP_GlobalIgnoreClassProperty('+ClassName+','''+PropName+''') to your source code or use'+sLineBreak+
+    'TP_Ignore (self,''.'+PropName+''') to prevent this message.'+sLineBreak+
+    'Reason: '+Reason);
+end;
+
+// Returns the value of a string property.
+function GetStringProperty(AnObject:TObject; PropInfo:PPropInfo):TranslatedUnicodeString;
 var
-  ppi:PPropInfo;
+  Propname:ComponentNameString;
+begin
+  PropName:=string(PropInfo^.Name);
+  case PropInfo^.PropType^.Kind of
+    tkString, tkLString :
+      Result := GetStrProp(AnObject, PropName);
+    tkWString :
+      Result := doGetWideStrProp(AnObject, Propname);
+    {$IFDEF UNICODE}
+    tkUString :
+      Result := doGetUnicodeStrProp(AnObject, Propname);
+    {$ENDIF}
+  else
+    raise Exception.Create ('Internal error: Illegal property type. This problem needs to be solved by a programmer, try to find a workaround.');
+  end;
+end;
+
+function TGnuGettextInstance.TranslatePropertyValue(const Value:TranslatedUnicodeString;
+  const TextDomain:DomainString):TranslatedUnicodeString;
+begin
+  if textdomain = '' then
+    Result := ComponentGettext(Value, Self)
+  else
+    Result := dgettext(textdomain,Value);
+end;
+
+function TGnuGettextInstance.TranslateProperty (AnObject:TObject; PropInfo:PPropInfo; TodoList:TStrings; const TextDomain:DomainString;
+  var OldValue,NewValue:TranslatedUnicodeString):Boolean;
+var
   ws: TranslatedUnicodeString;
   old: TranslatedUnicodeString;
   compmarker:TComponent;
   obj:TObject;
   Propname:ComponentNameString;
 begin
+  Result:=False;
   PropName:=string(PropInfo^.Name);
   try
     // Translate certain types of properties
@@ -2364,18 +3438,7 @@ begin
           {$ifdef DXGETTEXTDEBUG}
           DebugWriteln ('Translating '+AnObject.ClassName+'.'+PropName);
           {$endif}
-          case PropInfo^.PropType^.Kind of
-            tkString, tkLString :
-              old := GetStrProp(AnObject, PropName);
-            tkWString :
-              old := doGetWideStrProp(AnObject, Propname);
-            {$IFDEF UNICODE}
-            tkUString :
-              old := doGetUnicodeStrProp(AnObject, Propname);
-            {$ENDIF}
-          else
-            raise Exception.Create ('Internal error: Illegal property type. This problem needs to be solved by a programmer, try to find a workaround.');
-          end;
+          old := GetStringProperty(AnObject, PropInfo);
           {$ifdef DXGETTEXTDEBUG}
           if old='' then
             DebugWriteln ('(Empty, not translated)')
@@ -2385,19 +3448,11 @@ begin
           if (old <> '') and (IsWriteProp(PropInfo)) then begin
             if TP_Retranslator<>nil then
               (TP_Retranslator as TTP_Retranslator).Remember(AnObject, PropName, old);
-            if textdomain = '' then
-              ws := ComponentGettext(old, Self)
-            else
-              ws := dgettext(textdomain,old);
+            ws := TranslatePropertyValue(old, TextDomain);
             if ws <> old then begin
-              ppi:=GetPropInfo(AnObject, Propname);
-              if ppi<>nil then begin
-                SetWideStrProp(AnObject, ppi, ws);
-              end else begin
-                {$ifdef DXGETTEXTDEBUG}
-                DebugWriteln ('ERROR: Property disappeared: '+Propname+' for object of type '+AnObject.ClassName);
-                {$endif}
-              end;
+              OldValue:=old;
+              NewValue:=ws;
+              Result:=True;
             end;
           end;
         end { case item };
@@ -2416,10 +3471,7 @@ begin
       end { case };
   except
     on E:Exception do
-      raise EGGComponentError.Create ('Property cannot be translated.'+sLineBreak+
-        'Add TP_GlobalIgnoreClassProperty('+AnObject.ClassName+','''+PropName+''') to your source code or use'+sLineBreak+
-        'TP_Ignore (self,''.'+PropName+''') to prevent this message.'+sLineBreak+
-        'Reason: '+e.Message);
+      raise PropertyError(HookedObjects.OriginalClass(AnObject).ClassName, PropName, E.Message);
   end;
 end;
 
@@ -2486,17 +3538,43 @@ var
   objid:string;
   Name:ComponentNameString;
   ActionProperty:TObject;
+  OldValue,NewValue,CurValue:TranslatedUnicodeString;
+  // What the walk has found to change. The walk only reads; the setters, which may free
+  // objects that are still to do (e.g. a sibling, as TRadioGroup.Items.Text recreates its
+  // buttons, or the component itself), and the special handlers run when it has finished.
+  changes:TTP_PendingChanges;
+  item:TTP_PendingItem;
+  objClassName:string;
+  // the lines of a TStrings, and whether they could be read
+  stringsText:string;
+  stringsCount:integer;
+  stringsReadable:boolean;
+  {$IFDEF dx_has_WideStrings}
+  wideText:WideString;
+  {$ENDIF dx_has_WideStrings}
+  // The TStrings properties of sorted list boxes and combo boxes (IsSortedControl), found when
+  // the walk reads the properties of their owner, before it gets to the TStrings. The walk
+  // frees nothing, so the addresses stay valid.
+  SortedStrings:TList;
+  ownerSorted,controlSorted:Boolean;
+  obj:TObject;
 begin
   {$ifdef DXGETTEXTDEBUG}
   DebugWriteln ('----------------------------------------------------------------------');
   DebugWriteln ('TranslateProperties() was called for an object of class '+AnObject.ClassName+' with domain "'+textdomain+'".');
   {$endif}
 
+  // The changes hook their objects, which needs HookedObjects and KnownRetranslators, which the
+  // finalization section of this unit frees.
+  if HookedObjects=nil then
+    raise EGGProgrammingError.Create ('TranslateProperties was called after gnugettext had been finalized.');
   if TP_Retranslator<>nil then
     if textdomain = '' then
       (TP_Retranslator as TTP_Retranslator).TextDomain:=curmsgdomain
     else
       (TP_Retranslator as TTP_Retranslator).TextDomain:=textdomain;
+  changes:=nil;
+  SortedStrings:=TList.Create;
   {$ifdef FPC}
   DoneList:=TCSStringList.Create;
   TodoList:=TCSStringList.Create;
@@ -2507,6 +3585,7 @@ begin
   ObjectPropertyIgnoreList:=TStringList.Create;
   {$endif}
   try
+    changes:=TTP_PendingChanges.Create;
     TodoList.AddObject('', AnObject);
     DoneList.Sorted:=True;
     ObjectPropertyIgnoreList.Sorted:=True;
@@ -2564,9 +3643,9 @@ begin
           ObjectPropertyIgnoreList.Clear;
           // Ignore or use special handler
           if Assigned(currentcm.SpecialHandler) then begin
-            currentcm.SpecialHandler (AnObject);
+            changes.AddChange(AnObject, pkHandler, '', '', '', currentcm.SpecialHandler);
             {$ifdef DXGETTEXTDEBUG}
-            DebugWriteln ('Special handler activated for '+AnObject.ClassName);
+            DebugWriteln ('Special handler will be activated for '+AnObject.ClassName);
             {$endif}
           end else begin
             {$ifdef DXGETTEXTDEBUG}
@@ -2581,6 +3660,7 @@ begin
           if ObjectHasAssignedAction(AnObject, PropList, Count, ActionProperty) and not ClassIsIgnored(ActionProperty.ClassType) then
             Continue;
 
+          ownerSorted:=IsSortedControl(AnObject);
           for j := 0 to Count - 1 do begin
             PropInfo := PropList[j];
             {$IFDEF UNICODE}
@@ -2589,12 +3669,18 @@ begin
             if not (PropInfo^.PropType^.Kind in [tkString, tkLString, tkWString, tkClass]) then
             {$ENDIF}
               continue;
+            if ownerSorted and (PropInfo^.PropType^.Kind=tkClass) then begin
+              obj:=GetObjectProp(AnObject, string(PropInfo^.Name));
+              if obj is TStrings then
+                SortedStrings.Add(obj);
+            end;
             UPropName:=uppercase(string(PropInfo^.Name));
             // Ignore properties that are meant to be ignored
             if ((currentcm=nil) or (not currentcm.PropertiesToIgnore.Find(UPropName,i))) and
                (not TP_IgnoreList.Find(Name+'.'+UPropName,i)) and
                (not ObjectPropertyIgnoreList.Find(UPropName,i)) then begin
-              TranslateProperty (AnObject,PropInfo,TodoList,TextDomain);
+              if TranslateProperty (AnObject,PropInfo,TodoList,TextDomain,OldValue,NewValue) then
+                changes.AddChange(AnObject, pkProperty, string(PropInfo^.Name), OldValue, NewValue, nil);
             end;  // if
           end;  // for
         finally
@@ -2603,15 +3689,60 @@ begin
         end;
         {$IFDEF dx_has_WideStrings}
         if AnObject is TWideStrings then begin
-          if ((AnObject as TWideStrings).Text<>'') and (TP_Retranslator<>nil) then
-            (TP_Retranslator as TTP_Retranslator).Remember(AnObject, 'Text', (AnObject as TWideStrings).Text);
-          TranslateWideStrings (AnObject as TWideStrings,TextDomain);
+          // as for TStrings below
+          wideText:='';
+          stringsCount:=0;
+          stringsReadable:=False;
+          try
+            wideText:=(AnObject as TWideStrings).Text;
+            stringsCount:=(AnObject as TWideStrings).Count;
+            stringsReadable:=True;
+          except
+            on EInvalidOperation do begin
+              {$ifdef DXGETTEXTDEBUG}
+              DebugWriteln ('The lines of a '+AnObject.ClassName+
+                ' could not be read and are not translated.');
+              {$endif}
+            end;
+          end;
+          if stringsReadable then begin
+            if (wideText<>'') and (TP_Retranslator<>nil) then
+              (TP_Retranslator as TTP_Retranslator).Remember(AnObject, 'Text', wideText);
+            if stringsCount>0 then
+              changes.AddChange(AnObject, pkWideStrings, '', '', '', nil);
+          end;
         end;
         {$ENDIF dx_has_WideStrings}
         if AnObject is TStrings then begin
-          if ((AnObject as TStrings).Text<>'') and (TP_Retranslator<>nil) then
-            (TP_Retranslator as TTP_Retranslator).Remember(AnObject, 'Text', (AnObject as TStrings).Text);
-          TranslateStrings (AnObject as TStrings,TextDomain);
+          // The lines of a VCL list box, combo box or memo are read from its window, which is
+          // created for that. A control without a parent window cannot have one, e.g. the combo
+          // box of TOpenTextFileDialog, which is on a panel without a parent until the dialog is
+          // shown: the VCL raises EInvalidOperation, and such a list is left as it is. It is not
+          // translated later either, so a control whose lines are to be translated (e.g. a memo
+          // created at runtime) must have a parent window before TranslateComponent.
+          stringsText:='';
+          stringsCount:=0;
+          stringsReadable:=False;
+          try
+            stringsText:=(AnObject as TStrings).Text;
+            stringsCount:=(AnObject as TStrings).Count;
+            stringsReadable:=True;
+          except
+            on EInvalidOperation do begin
+              {$ifdef DXGETTEXTDEBUG}
+              DebugWriteln ('The lines of a '+AnObject.ClassName+
+                ' could not be read and are not translated.');
+              {$endif}
+            end;
+          end;
+          if stringsReadable then begin
+            controlSorted:=SortedStrings.IndexOf(AnObject)>=0;
+            if (stringsText<>'') and (TP_Retranslator<>nil) then
+              (TP_Retranslator as TTP_Retranslator).Remember(AnObject, 'Text', stringsText,
+                controlSorted);
+            if stringsCount>0 then
+              changes.AddChange(AnObject, pkStrings, '', '', '', nil, controlSorted);
+          end;
         end;
         // Check for TCollection
         if AnObject is TCollection then begin
@@ -2636,14 +3767,79 @@ begin
         end;
       end { if AnObject<>nil };
     end { while todolist.count<>0 };
+
+    // Make the changes, in the order in which the walk has found them. The list keeps its
+    // length; the items of objects that a setter has freed are released (obj is nil). This
+    // includes all objects of the component that TranslateComponent translates, if a setter
+    // frees it.
+    for i:=0 to changes.list.Count-1 do begin
+      item:=TTP_PendingItem(changes.list.List[i]);
+      if item.obj=nil then
+        Continue;
+      case item.Kind of
+        pkProperty:
+          begin
+            // The setter may free the object, so take its class name for the message first.
+            objClassName:=HookedObjects.OriginalClass(item.obj).ClassName;
+            PropInfo:=GetPropInfo(item.obj, item.Propname);
+            if PropInfo<>nil then begin
+              try
+                // An earlier setter may have changed the value (e.g. of a control it keeps in
+                // step). Translate what it has set then, as the walk would have done if it had
+                // read the value afterwards.
+                CurValue:=GetStringProperty(item.obj, PropInfo);
+                if CurValue=item.OldValue then
+                  NewValue:=item.NewValue
+                else if CurValue='' then
+                  NewValue:=CurValue
+                else
+                  NewValue:=TranslatePropertyValue(CurValue, TextDomain);
+                if NewValue<>CurValue then
+                  SetWideStrProp(item.obj, PropInfo, NewValue);
+              except
+                on E:Exception do
+                  raise PropertyError(objClassName, item.Propname, E.Message);
+              end;
+            end else begin
+              {$ifdef DXGETTEXTDEBUG}
+              DebugWriteln ('ERROR: Property disappeared: '+item.Propname+' for object of type '+objClassName);
+              {$endif}
+            end;
+          end;
+        pkStrings:
+          begin
+            TranslateStrings (item.obj as TStrings,TextDomain,item.ControlSorted);
+            if (item.obj<>nil) and (TP_Retranslator<>nil) then
+              (TP_Retranslator as TTP_Retranslator).StringsTranslated(item.obj as TStrings);
+          end;
+        {$IFDEF dx_has_WideStrings}
+        pkWideStrings:
+          TranslateWideStrings (item.obj as TWideStrings,TextDomain);
+        {$ENDIF dx_has_WideStrings}
+        pkHandler:
+          begin
+            // The handler is to see the object with its own class, as before, so unhook it
+            // first if nothing else needs that. The item is released, since freeing the object
+            // would not release it any more.
+            AnObject:=item.obj;
+            changes.Forget(AnObject);
+            {$ifdef DXGETTEXTDEBUG}
+            DebugWriteln ('Special handler activated for '+AnObject.ClassName);
+            {$endif}
+            item.Handler (AnObject);
+          end;
+      end;
+    end;
   finally
+    FreeAndNil (changes);
     FreeAndNil (todolist);
     FreeAndNil (ObjectPropertyIgnoreList);
     FreeAndNil (DoneList);
+    FreeAndNil (SortedStrings);
+    // also after an exception, so that the next call does not inherit them
+    FreeTP_ClassHandlingItems;
+    TP_IgnoreList.Clear;
   end;
-  FreeTP_ClassHandlingItems;
-  TP_IgnoreList.Clear;
-  TP_Retranslator:=nil;
   {$ifdef DXGETTEXTDEBUG}
   DebugWriteln ('----------------------------------------------------------------------');
   {$endif}
@@ -2672,9 +3868,10 @@ begin
     {$endif}
     {$ifdef MSWINDOWS}
     if LocaleName='' then begin
-      LocaleName:=GetWindowsLanguage;
+      LocaleName:=GetWindowsLanguage(LOCALE_USER_DEFAULT);
       {$ifdef DXGETTEXTDEBUG}
-      DebugWriteln ('Found Windows language code to be '''+LocaleName+'''.');
+      DebugWriteln ('Found Windows language code to be '''+LocaleName+''' (the Regional format;'
+        +' UseWindowsLanguageList uses the Windows language list instead).');
       {$endif}
     end;
     {$endif}
@@ -2695,6 +3892,8 @@ begin
     dom.SetLanguageCode( curlang);
   end;
 
+  // The plural rule of the language. dngettext uses it only for a catalogue without a usable
+  // Plural-Forms header (see ParsePluralForms); the header's rule comes first.
   l2:=lowercase(LeftStr(curlang,2));
   if (l2='en') or (l2='de') then curGetPluralForm:=GetPluralForm2EN else
   if (l2='hu') or (l2='ko') or (l2='zh') or (l2='ja') or (l2='tr') then curGetPluralForm:=GetPluralForm1 else
@@ -2719,7 +3918,91 @@ begin
   {$endif}
 end;
 
-procedure TGnuGettextInstance.TranslateStrings(sl: TStrings;const TextDomain:DomainString);
+procedure TGnuGettextInstance.UseWindowsLanguageList(const SourceLanguage: LanguageString);
+{$ifdef MSWINDOWS}
+var
+  candidates: TStringList;
+  dom: TDomain;
+  chosen, code: LanguageString;
+  i: Integer;
+{$endif}
+begin
+  {$ifdef MSWINDOWS}
+  if GGGetEnvironmentVariable('LANG')<>'' then begin
+    {$ifdef DXGETTEXTDEBUG}
+    DebugWriteln('UseWindowsLanguageList: the LANG environment variable is set and wins.');
+    {$endif}
+    UseLanguage('');
+    Exit;
+  end;
+  candidates:=TStringList.Create;
+  try
+    if GetWindowsLanguageList(candidates) and (candidates.Count>0) then begin
+      for i:=0 to candidates.Count-1 do
+        candidates[i]:=LanguageTagToCode(candidates[i]);
+      {$ifdef DXGETTEXTDEBUG}
+      DebugWriteln('UseWindowsLanguageList: Windows language list: '+candidates.CommaText);
+      {$endif}
+    end else begin
+      candidates.Clear;
+      code:=GetWindowsDisplayLanguage;
+      if code<>'' then
+        candidates.Add(code);
+      candidates.Add(GetWindowsLanguage(LOCALE_USER_DEFAULT));
+      {$ifdef DXGETTEXTDEBUG}
+      DebugWriteln('UseWindowsLanguageList: no Windows language list, display language and'
+        +' Regional format: '+candidates.CommaText);
+      {$endif}
+    end;
+    dom:=getdomain(curmsgdomain,DefaultDomainDirectory,CurLang);
+    {$ifdef DXGETTEXTDEBUG}
+    DebugWriteln('UseWindowsLanguageList: looking for translations of domain '+curmsgdomain
+      +' in '+dom.Directory+', source language: '+SourceLanguage);
+    {$endif}
+    chosen:='';
+    for i:=0 to candidates.Count-1 do begin
+      chosen:=FindTranslationFor(candidates[i], SourceLanguage, dom.HasTranslation);
+      if chosen<>'' then
+        Break;
+    end;
+    if chosen='' then
+      chosen:=candidates[0];
+  finally
+    candidates.Free;
+  end;
+  {$ifdef DXGETTEXTDEBUG}
+  DebugWriteln('UseWindowsLanguageList: chose '''+chosen+'''.');
+  {$endif}
+  UseLanguage(chosen);
+  {$else}
+  UseLanguage('');
+  {$endif}
+end;
+
+// Returns True if sl are the Lines of a VCL TMemo: their Text is the text of the memo, but their
+// lines are the displayed ones if it wraps. Checked by the class name, since this unit does not
+// use the VCL, and of the original class, since sl may be hooked.
+function IsMemoStrings(sl:TStrings):Boolean;
+begin
+  if HookedObjects<>nil then
+    Result:=HookedObjects.OriginalClass(sl).ClassNameIs('TMemoStrings')
+  else
+    Result:=sl.ClassNameIs('TMemoStrings');
+end;
+
+// Returns NewText, the Text of a TStringList, which ends with a line break, without that line
+// break if CurText, the current text of the strings it is to be assigned to, does not end with
+// one: a memo would show it as an empty line.
+function KeepTextEnding(const NewText, CurText: string): string;
+begin
+  Result:=NewText;
+  if (Copy(CurText, Length(CurText)-Length(sLineBreak)+1, Length(sLineBreak))<>sLineBreak) and
+     (Copy(Result, Length(Result)-Length(sLineBreak)+1, Length(sLineBreak))=sLineBreak) then
+    SetLength(Result, Length(Result)-Length(sLineBreak));
+end;
+
+procedure TGnuGettextInstance.TranslateStrings(sl: TStrings;const TextDomain:DomainString;
+  ControlSorted:Boolean);
 var
   line: string;
   i: integer;
@@ -2728,96 +4011,105 @@ var
   slAsTStringList: TStringList;
   originalOwnsObjects: Boolean;
   {$endif dx_StringList_has_OwnsObjects}
+  slWatch: TFreeWatch; // setting a line may free sl
+  wrapped: Boolean;
+  origText, untranslated: string;
 begin
   if sl.Count > 0 then begin
-
-    if sl.ClassName = 'TMemoStrings' then
-    begin
-      // Text from memo's we translate as a whole
-      if (TextDomain = '') or (TextDomain = DefaultTextDomain) then
-        sl.Text := ComponentGettext(sl.Text, Self)
-      else
-        sl.Text := dgettext(TextDomain,sl.Text);
-    end
+    {$ifdef dx_StringList_has_OwnsObjects}
+    // From D2009 onward, the TStringList class has an OwnsObjects property, just like
+    // TObjectList has. This means that if we call Clear on the given
+    // list in the sl parameter, we could destroy the objects it contains.
+    // To avoid this we must disable OwnsObjects while we replace the strings, but
+    // only if sl is a TStringList instance and if using Delphi 2009 or later.
+    originalOwnsObjects := False; // avoid warning
+    if sl is TStringList then
+      slAsTStringList := TStringList(sl)
     else
-    begin
-      {$ifdef dx_StringList_has_OwnsObjects}
-      // From D2009 onward, the TStringList class has an OwnsObjects property, just like
-      // TObjectList has. This means that if we call Clear on the given
-      // list in the sl parameter, we could destroy the objects it contains.
-      // To avoid this we must disable OwnsObjects while we replace the strings, but
-      // only if sl is a TStringList instance and if using Delphi 2009 or later.
-      originalOwnsObjects := False; // avoid warning
-      if sl is TStringList then
-        slAsTStringList := TStringList(sl)
-      else
-        slAsTStringList := nil;
-      {$endif dx_StringList_has_OwnsObjects}
+      slAsTStringList := nil;
+    {$endif dx_StringList_has_OwnsObjects}
 
-      sl.BeginUpdate;
+    sl.BeginUpdate;
+    try
+      WatchFree(slWatch, sl);
+      tempSL:=TStringList.Create;
       try
-        tempSL:=TStringList.Create;
-        try
+        // A word-wrapped TMemo returns its lines as they are displayed, so a line that is wider
+        // than the memo comes in pieces, which the translation does not know: it has the lines
+        // of the .dfm, which are those of Text. If its Text has fewer lines than the memo
+        // displays, translate the lines of Text and assign it as a whole (a memo has no
+        // .Objects[] to keep).
+        wrapped:=False;
+        if IsMemoStrings(sl) then begin
+          origText:=sl.Text;
+          tempSL.Text:=origText;
+          wrapped:=tempSL.Count<sl.Count;
+          if wrapped then
+            untranslated:=tempSL.Text;
+        end;
+        if not wrapped then begin
           // don't use Assign here as it will propagate the Sorted property (among others)
           // in versions of Delphi from Delphi XE onward
+          tempSL.Clear;
           tempSL.AddStrings(sl);
+        end;
 
-          for i:=0 to tempSL.Count-1 do begin
-            line:=tempSL.Strings[i];
-            if line<>'' then
-              if (TextDomain = '') or (TextDomain = DefaultTextDomain) then
-                tempSL.Strings[i]:=ComponentGettext(line, Self)
-              else
-                tempSL.Strings[i]:=dgettext(TextDomain,line);
+        for i:=0 to tempSL.Count-1 do begin
+          line:=tempSL.Strings[i];
+          if line<>'' then
+            if (TextDomain = '') or (TextDomain = DefaultTextDomain) then
+              tempSL.Strings[i]:=ComponentGettext(line, Self)
+            else
+              tempSL.Strings[i]:=dgettext(TextDomain,line);
+        end;
+
+        if wrapped then begin
+          if tempSL.Text<>untranslated then
+            sl.Text:=KeepTextEnding(tempSL.Text, origText);
+        end else
+        //DH Fix 2013-09-19: Only refill sl if changed
+        // Replace the lines one by one, so that they keep everything but their text, or, where
+        // ReplaceLines finds that unsafe, all of them, with the .Objects[] that tempSL has
+        // copied from them.
+        if (sl.Text<>tempSL.Text) and not ReplaceLines(sl, tempSL, ControlSorted, slWatch) then
+        begin
+          {$ifdef dx_StringList_has_OwnsObjects}
+          if Assigned(slAsTStringList) then begin
+            originalOwnsObjects := slAsTStringList.OwnsObjects;
+            slAsTStringList.OwnsObjects := False;
           end;
+          {$endif dx_StringList_has_OwnsObjects}
+          try
+            // TStringList doesn't release the objects in PutObject, so we use this to get
+            // sl.Clear to not destroy the objects in classes that inherit from TStringList
+            // but do a ClearObject in Clear. This has nothing to do with OwnsObjects, so it
+            // is done with every Delphi version.
+            //
+            // todo: Check whether this should be
+            //   if sl is TStringList then
+            // instead.
+            if (sl is TStringList) and (sl.ClassType <> TStringList) then
+              for I := 0 to sl.Count - 1 do
+                sl.Objects[I] := nil;
 
-          //DH Fix 2013-09-19: Only refill sl if changed
-          if sl.Text<>tempSL.Text then
-          begin
+            // same here, we don't use assign because we don't want to modify the properties of the orignal string list
+            sl.Clear;
+            if not slWatch.freed then
+              sl.AddStrings(tempSL);
+          finally
             {$ifdef dx_StringList_has_OwnsObjects}
-            if Assigned(slAsTStringList) then begin
-              originalOwnsObjects := slAsTStringList.OwnsObjects;
-              slAsTStringList.OwnsObjects := False;
-            end;
+            if Assigned(slAsTStringList) and not slWatch.freed then
+              slAsTStringList.OwnsObjects := originalOwnsObjects;
             {$endif dx_StringList_has_OwnsObjects}
-            try
-              {$ifdef dx_StringList_has_OwnsObjects}
-              if Assigned(slAsTStringList) and slAsTStringList.Sorted then
-              begin
-                // TStringList doesn't release the objects in PutObject, so we use this to get
-                // sl.Clear to not destroy the objects in classes that inherit from TStringList
-                // but do a ClearObject in Clear.
-                //
-                // todo: Check whether this should be
-                //   if sl is TStringList then
-                // instead.
-                if sl.ClassType <> TStringList then
-                  for I := 0 to sl.Count - 1 do
-                    sl.Objects[I] := nil;
-
-                // same here, we don't use assign because we don't want to modify the properties of the orignal string list
-                sl.Clear;
-                sl.AddStrings(tempSL);
-              end
-              else
-              {$endif dx_StringList_has_OwnsObjects}
-              begin
-                for i := 0 to sl.Count - 1 do
-                  sl[i] := tempSL[i];
-              end;
-            finally
-              {$ifdef dx_StringList_has_OwnsObjects}
-              if Assigned(slAsTStringList) then
-                slAsTStringList.OwnsObjects := originalOwnsObjects;
-              {$endif dx_StringList_has_OwnsObjects}
-            end;
           end;
-        finally
-          FreeAndNil (tempSL);
         end;
       finally
-        sl.EndUpdate;
+        FreeAndNil (tempSL);
       end;
+    finally
+      UnwatchFree(slWatch);
+      if not slWatch.freed then
+        sl.EndUpdate;
     end;
   end;
 end;
@@ -2833,6 +4125,7 @@ var
   slAsTWideStringList:TWideStringList;
   originalOwnsObjects: Boolean;
   {$endif dx_StringList_has_OwnsObjects}
+  slWatch: TFreeWatch; // setting a line may free sl
 begin
   if sl.Count > 0 then begin
     {$ifdef dx_StringList_has_OwnsObjects}
@@ -2850,6 +4143,7 @@ begin
 
     sl.BeginUpdate;
     try
+      WatchFree(slWatch, sl);
       tempSL:=TWideStringList.Create;
       try
         // don't use Assign here as it will propagate the Sorted property (among others)
@@ -2891,17 +4185,21 @@ begin
 
               // same here, we don't use assign because we don't want to modify the properties of the orignal string list
               sl.Clear;
-              sl.AddStrings(tempSL);
+              if not slWatch.freed then
+                sl.AddStrings(tempSL);
             end
             else
             {$endif dx_StringList_has_OwnsObjects}
             begin
-              for i := 0 to sl.Count - 1 do
+              for i := 0 to sl.Count - 1 do begin
                 sl[i] := tempSL[i];
+                if slWatch.freed then
+                  Break;
+              end;
             end;
           finally
             {$ifdef dx_StringList_has_OwnsObjects}
-            if Assigned(slAsTWideStringList) then
+            if Assigned(slAsTWideStringList) and not slWatch.freed then
               slAsTWideStringList.OwnsObjects := originalOwnsObjects;
             {$endif dx_StringList_has_OwnsObjects}
           end;
@@ -2910,7 +4208,9 @@ begin
         FreeAndNil (tempSL);
       end;
     finally
-      sl.EndUpdate;
+      UnwatchFree(slWatch);
+      if not slWatch.freed then
+        sl.EndUpdate;
     end;
   end;
 end;
@@ -2950,7 +4250,13 @@ begin
     DebugWriteln ('Translation was equal to english version. English plural forms assumed.');
     {$endif}
     idx:=GetPluralForm2EN(Number)
+  end else if getdomain(szDomain,DefaultDomainDirectory,CurLang).GetPluralIndex(Number,idx)
+  then begin
+    {$ifdef DXGETTEXTDEBUG}
+    DebugWriteln ('Plural form taken from the Plural-Forms header of the catalogue.');
+    {$endif}
   end else
+    // no usable Plural-Forms header: the rule of the language, from the table in UseLanguage
     idx:=curGetPluralForm(Number);
   {$ifdef DXGETTEXTDEBUG}
   DebugWriteln ('Index '+IntToStr(idx)+' will be used');
@@ -3045,7 +4351,7 @@ begin
                          xPlural,
                          xNumber);
   end
-  else if ( SearchAllDomainsOrder = sadoOtherCurentDefault) then
+  else if ( SearchAllDomainsOrder = sadoOtherCurrentDefault) then
   begin
     //*** find Default and current selected domain
     for i := 0 to domainlist.Count - 1 do
@@ -3092,15 +4398,15 @@ begin
     end;
   end;
 
-  if ( SearchAllDomainsOrder = sadoOtherCurentDefault) then
+  if ( SearchAllDomainsOrder = sadoOtherCurrentDefault) then
   begin
-    //*** Translate with current domain
-    if ( not isTranslated( Result,
-                           xSingular,
-                           xPlural) and
-         ( lDomainCurrentIndex > -1)) then
+    //*** Translate with current domain, even if it is not in domainlist yet:
+    //*** textdomain does not add it there, only bindtextdomain and the first lookup do
+    if not isTranslated( Result,
+                         xSingular,
+                         xPlural) then
     begin
-      Result := dngettext( domainlist.Strings[ lDomainCurrentIndex],
+      Result := dngettext( curmsgdomain,
                            xSingular,
                            xPlural,
                            xNumber);
@@ -3110,10 +4416,9 @@ begin
     if ( not isTranslated( Result,
                            xSingular,
                            xPlural) and
-         ( lDomainDefaultIndex > -1) and
-         ( lDomainDefaultIndex <> lDomainCurrentIndex)) then
+         ( curmsgdomain <> DefaultTextDomain)) then
     begin
-      Result := dngettext( domainlist.Strings[ lDomainDefaultIndex],
+      Result := dngettext( DefaultTextDomain,
                            xSingular,
                            xPlural,
                            xNumber);
@@ -3205,12 +4510,14 @@ begin
   {$endif}
 end;
 
-{$ifdef DXGETTEXTDEBUG}
 procedure TGnuGettextInstance.DebugWriteln(Line: string);
+{$ifdef DXGETTEXTDEBUG}
 Var
   Discard: Boolean;
   ALine: AnsiString;
+{$endif}
 begin
+  {$ifdef DXGETTEXTDEBUG}
   Assert (DebugLogCS<>nil);
   Assert (DebugLog<>nil);
 
@@ -3240,8 +4547,8 @@ begin
   finally
     DebugLogCS.EndWrite;
   end;
+  {$endif}
 end;
-{$endif}
 
 function TGnuGettextInstance.Getdomain( const domain: DomainString;
                                         const DefaultDomainDirectory: FilenameString;
@@ -3396,7 +4703,8 @@ begin
       {$ifdef DXGETTEXTDEBUG}
       DebugWriteln ('The retranslator is being executed.');
       {$endif}
-      comp.Retranslator.Execute;
+      if not (comp.Retranslator as TTP_Retranslator).Retranslate then
+        Exit; // AnObject has been freed during the retranslation, and comp with it
     end
     else
     begin
@@ -3563,6 +4871,155 @@ begin
 end;
 
 { TFileLocator }
+
+{$IFDEF dx_SupportsResources}
+// Returns in ResType and ResName the type and name of the resource that holds the file filename
+// (...\<language>\LC_MESSAGES\<domain>.mo) in the scheme described at dx_SupportsResources:
+// GNUGETTEXT_<DOMAIN> and the language, with '__' for '@', e.g. GNUGETTEXT_DEFAULT and
+// SR_RS__LATIN for locale\sr_RS@latin\LC_MESSAGES\default.mo. Returns False if filename does
+// not have that form.
+function TFileLocator.NewResourceNameOf(const filename: FilenameString;
+  out ResType, ResName: string): Boolean;
+var
+  dir, lang: FilenameString;
+begin
+  Result := False;
+  ResType := '';
+  ResName := '';
+  if not SameText(ExtractFileExt(filename), '.mo') then
+    exit;
+  dir := ExtractFileDir(filename);
+  if not SameText(ExtractFileName(dir), 'LC_MESSAGES') then
+    exit;
+  lang := ExtractFileName(ExtractFileDir(dir));
+  if lang = '' then
+    exit;
+  ResType := 'GNUGETTEXT_' + UpperCase(ChangeFileExt(ExtractFileName(filename), ''));
+  ResName := UpperCase(StringReplace(lang, '@', '__', [rfReplaceAll]));
+  Result := True;
+end;
+
+{$IFNDEF dx_NEW_RESOURCE_NAME_ONLY}
+// Returns the name of the RCDATA resource that holds the file filename (relative to the
+// directory of the executable) in the old scheme: e.g. LOCALE_DE_DEFAULT for
+// locale\de\LC_MESSAGES\default.mo.
+function TFileLocator.ResourceNameOf(const filename: FilenameString): string;
+begin
+  Result := UpperCase(filename);
+  Result := StringReplace(Result,  '/', '_', [rfReplaceAll]);
+  Result := StringReplace(Result,  '\', '_', [rfReplaceAll]);
+  Result := StringReplace(Result, '_LC_MESSAGES_', '_', [rfReplaceAll]);
+  Result := StringReplace(Result, '.MO', '', [rfReplaceAll]);
+end;
+
+// Returns True if s, a language taken from an old resource name, has the form LL, LLL, LL_CC or
+// LL_123 (upper case, as resource names are).
+function IsOldResourceLanguage(const s: string): Boolean;
+var
+  i, p: Integer;
+begin
+  Result := False;
+  p := Pos('_', s);
+  if p = 0 then
+    p := Length(s) + 1;
+  if (p < 3) or (p > 4) then
+    exit;
+  for i := 1 to p - 1 do
+    if (s[i] < 'A') or (s[i] > 'Z') then
+      exit;
+  if p <= Length(s) then begin
+    if Length(s) - p = 2 then begin
+      for i := p + 1 to Length(s) do
+        if (s[i] < 'A') or (s[i] > 'Z') then
+          exit;
+    end else if Length(s) - p = 3 then begin
+      for i := p + 1 to Length(s) do
+        if (s[i] < '0') or (s[i] > '9') then
+          exit;
+    end else
+      exit;
+  end;
+  Result := True;
+end;
+{$ENDIF dx_NEW_RESOURCE_NAME_ONLY}
+
+// Declared here, since the declarations in the Windows unit differ between Delphi versions.
+function dxEnumResourceNamesW(hModule: HMODULE; lpType: PWideChar; lpEnumFunc: Pointer;
+  lParam: LPARAM): BOOL; stdcall; external kernel32 name 'EnumResourceNamesW';
+
+// Callback of dxEnumResourceNamesW: adds the name of a resource to the TStrings given as lParam,
+// in upper case. Resources identified by a number are skipped.
+function CollectResourceName(hModule: HMODULE; lpszType, lpszName: PWideChar;
+  lParam: LPARAM): BOOL; stdcall;
+begin
+  if NativeUInt(lpszName) shr 16 <> 0 then
+    TStrings(lParam).Add(UpperCase(string(WideString(lpszName))));
+  Result := True;
+end;
+
+procedure TFileLocator.GetResourceLanguages(const Directory: FilenameString;
+  const Domain: DomainString; list: TStrings);
+var
+  ResType, ResName: string;
+  langcode: LanguageString;
+  names: TStringList;
+  i: Integer;
+{$IFNDEF dx_NEW_RESOURCE_NAME_ONLY}
+  filename, pattern, prefix, suffix, name: string;
+  p: Integer;
+{$ENDIF dx_NEW_RESOURCE_NAME_ONLY}
+begin
+  names := TStringList.Create;
+  try
+    // The new scheme: all names of the type of the domain, in any directory. The names have no
+    // case, so the language is normalized (pt_BR), a modifier comes back in lower case.
+    if NewResourceNameOf('x' + PathDelim + 'LC_MESSAGES' + PathDelim + Domain + '.mo',
+      ResType, ResName) then begin
+      // with the module that FileExists searches; fails if there is no such type
+      dxEnumResourceNamesW(HInstance, PWideChar(WideString(ResType)), @CollectResourceName,
+        LPARAM(names));
+      for i := 0 to names.Count - 1 do begin
+        langcode := NormalizeLanguageCode(StringReplace(LowerCase(names[i]), '__', '@',
+          [rfReplaceAll]));
+        if list.IndexOf(langcode) = -1 then
+          list.Add(langcode);
+      end;
+    end;
+
+{$IFNDEF dx_NEW_RESOURCE_NAME_ONLY}
+    // The old scheme: RCDATA named after the path of the file of an imagined language '*' (which
+    // brcc32 does not allow in a name), cut at the '*': e.g. LOCALE_ and _DEFAULT.
+    filename := Directory + '*' + PathDelim + 'LC_MESSAGES' + PathDelim + Domain + '.mo';
+    if LeftStr(filename, length(basedirectory)) = basedirectory then
+      filename := MidStr(filename, length(basedirectory) + 1, maxint);
+    pattern := ResourceNameOf(filename);
+    p := Pos('*', pattern);
+    if p > 0 then begin
+      prefix := Copy(pattern, 1, p - 1);
+      suffix := Copy(pattern, p + 1, maxint);
+      names.Clear;
+      dxEnumResourceNamesW(HInstance, PWideChar(10) {RT_RCDATA}, @CollectResourceName,
+        LPARAM(names));
+      for i := 0 to names.Count - 1 do begin
+        name := names[i];
+        if (length(name) > length(prefix) + length(suffix))
+          and (LeftStr(name, length(prefix)) = prefix)
+          and (RightStr(name, length(suffix)) = suffix) then begin
+          name := MidStr(name, length(prefix) + 1, length(name) - length(prefix) - length(suffix));
+          if IsOldResourceLanguage(name) then begin
+            langcode := NormalizeLanguageCode(LowerCase(name));
+            if list.IndexOf(langcode) = -1 then
+              list.Add(langcode);
+          end;
+        end;
+      end;
+    end;
+{$ENDIF dx_NEW_RESOURCE_NAME_ONLY}
+  finally
+    names.Free;
+  end;
+end;
+{$ENDIF dx_SupportsResources}
 
 function TFileLocator.FindSignaturePos(const signature: RawByteString;
   str: TFileStream): Int64;
@@ -3777,8 +5234,7 @@ function TFileLocator.FileExists(filename: FilenameString): boolean;
 var
   idx:integer;
 {$IFDEF dx_SupportsResources}
-  ResName: string;
-  HResInfo: HRSRC;
+  ResName, ResType: string;
 {$ENDIF dx_SupportsResources}
 begin
   if LeftStr(filename,length(basedirectory))=basedirectory then begin
@@ -3791,15 +5247,17 @@ begin
   if not Result then begin
     Result := FResourceList.Find(filename, Idx);
     if not Result then begin
-      ResName := UpperCase(filename);
-      ResName := StringReplace(ResName,  '/', '_', [rfReplaceAll]);
-      ResName := StringReplace(ResName,  '\', '_', [rfReplaceAll]);
-      ResName := StringReplace(ResName, '_LC_MESSAGES_', '_', [rfReplaceAll]);
-      ResName := StringReplace(ResName, '.MO', '', [rfReplaceAll]);
-      HResInfo := FindResource(hInstance, PChar(ResName), RT_RCDATA);
-      Result := (HResInfo <> 0);
+      if NewResourceNameOf(filename, ResType, ResName) then
+        Result := FindResource(HInstance, PChar(ResName), PChar(ResType)) <> 0;
+{$IFNDEF dx_NEW_RESOURCE_NAME_ONLY}
+      if not Result then begin
+        ResName := ResourceNameOf(filename);
+        ResType := '';
+        Result := FindResource(HInstance, PChar(ResName), RT_RCDATA) <> 0;
+      end;
+{$ENDIF dx_NEW_RESOURCE_NAME_ONLY}
       if Result then
-        FResourceList.AddObject(filename, TResourceFileInfo.Create(ResName));
+        FResourceList.AddObject(filename, TResourceFileInfo.Create(ResName, ResType));
     end;
   end;
 {$ENDIF dx_SupportsResources}
@@ -3814,38 +5272,53 @@ var
   idxname:FilenameString;
   Offset, Size: Int64;
   realfilename:FilenameString;
-  ResName: string;
+  ResName, ResType: string;
+{$IFDEF dx_SupportsResources}
+  embedded:boolean;
+{$ENDIF dx_SupportsResources}
 begin
   // Find real filename
   offset:=0;
   size:=0;
   Resname := '';
+  ResType := '';
+  {$IFDEF dx_SupportsResources}
+  embedded:=false;
+  {$ENDIF dx_SupportsResources}
   realfilename:=filename;
   if LeftStr(filename,length(basedirectory))=basedirectory then begin
     filename:=MidStr(filename,length(basedirectory)+1,maxint);
     idx:=filelist.IndexOf(filename);
     if idx<>-1 then begin
       fi:=filelist.Objects[idx] as TEmbeddedFileInfo;
+      {$IFDEF dx_SupportsResources}
+      embedded:=true;
+      {$ENDIF dx_SupportsResources}
       realfilename:=ExecutableFilename;
       offset:=fi.offset;
       size:=fi.size;
       {$ifdef DXGETTEXTDEBUG}
       DebugLogger ('Instead of '+filename+', using '+realfilename+' from offset '+IntTostr(offset)+', size '+IntToStr(size));
       {$endif}
-    end
-{$IFDEF dx_SupportsResources}
-    else begin
-      Idx := FResourceList.IndexOf(filename);
-      if Idx <> -1 then begin
-        realfilename := ExecutableFilename;
-        ResName := (FResourceList.Objects[Idx] as TResourceFileInfo).ResourceName;
-  {$ifdef DXGETTEXTDEBUG}
-      DebugLogger ('Instead of '+filename+', using resource '+ResName+' from '+realfilename);
-  {$endif}
-      end;
     end;
-{$ENDIF dx_SupportsResources}
   end;
+{$IFDEF dx_SupportsResources}
+  // FileExists has put the resource there, under the same name as filename now (relative if
+  // below basedirectory); resources with the new names are found in any directory
+  if embedded then
+    Idx := -1
+  else
+    Idx := FResourceList.IndexOf(filename);
+  if Idx <> -1 then begin
+    realfilename := ExecutableFilename;
+    ResName := (FResourceList.Objects[Idx] as TResourceFileInfo).ResourceName;
+    ResType := (FResourceList.Objects[Idx] as TResourceFileInfo).ResourceType;
+    {$ifdef DXGETTEXTDEBUG}
+    DebugLogger ('Instead of '+filename+', using resource '+ResType+' '+ResName+' from '
+      +realfilename);
+    {$endif}
+  end;
+{$ENDIF dx_SupportsResources}
 
 
   {$ifdef DXGETTEXTDEBUG}
@@ -3857,7 +5330,8 @@ begin
   try
 {$IFDEF dx_SupportsResources}
     if ResName <> '' then begin
-      idxname := realfilename + ' //\\ ' + ResName;
+      // the type too, since every domain has its own type with the same names (DE, PT_BR)
+      idxname := realfilename + ' //\\ ' + ResType + ' ' + ResName;
     end else
 {$ENDIF dx_SupportsResources}
       idxname:=realfilename+' //\\ '+IntToStr(offset);
@@ -3868,7 +5342,7 @@ begin
                                 Offset,
                                 Size,
                                 xUseMemoryMappedFiles,
-                                ResName);
+                                ResName, ResType);
       MoFiles.AddObject(idxname, Result);
     end;
     Inc (Result.Users);
@@ -3913,6 +5387,7 @@ end;
 constructor TTP_Retranslator.Create;
 begin
   list:=TList.Create;
+  byObj:=TList.Create;
   KnownRetranslators.Add(Self);
 end;
 
@@ -3923,6 +5398,7 @@ begin
   for i:=0 to list.Count-1 do
     TObject(list.Items[i]).Free;
   FreeAndNil (list);
+  FreeAndNil (byObj);
 
   // some times, we are finalized before the main form's unit
   if Assigned(KnownRetranslators) then
@@ -3931,66 +5407,153 @@ begin
   inherited;
 end;
 
+// Returns the index in byObj of the first item for obj, or where it would be inserted.
+// This is the same binary search as in THookedObjects.Find, only with item.obj as the key;
+// keep the two in step.
+function TTP_Retranslator.FirstItemIndexOf(obj:TObject):Integer;
+var
+  lo,hi,mid:Integer;
+begin
+  lo:=0;
+  hi:=byObj.Count;
+  while lo<hi do begin
+    mid:=(lo+hi) shr 1;
+    if PAnsiChar(TTP_RetranslatorItem(byObj.List[mid]).obj)<PAnsiChar(obj) then
+      lo:=mid+1
+    else
+      hi:=mid;
+  end;
+  Result:=lo;
+end;
+
+// Releases the items of a hooked object that is being freed.
+procedure TTP_Retranslator.ReleaseItemsOf(obj:TObject);
+var
+  first,last,i:Integer;
+begin
+  first:=FirstItemIndexOf(obj);
+  last:=first;
+  while (last<byObj.Count) and (TTP_RetranslatorItem(byObj.List[last]).obj=obj) do begin
+    TTP_RetranslatorItem(byObj.List[last]).obj:=nil;
+    Inc(last);
+  end;
+  if last>first then begin
+    // The items of obj form one run in byObj, so remove it with a single pass over the rest.
+    for i:=last to byObj.Count-1 do
+      byObj.List[i-(last-first)]:=byObj.List[i];
+    byObj.Count:=byObj.Count-(last-first);
+    Inc(released,last-first);
+  end;
+  // Removing the released items costs a pass over list, so it is only done once they make up
+  // half of it, which keeps the cost per item constant on average.
+  if (executing=0) and (released*2>list.Count) then
+    RemoveReleasedItems;
+end;
+
 procedure RemoveFromKnowRetranslators(obj: TObject); {$ifdef dx_has_Inline}inline;{$endif}
 var
   retranslatorIndex:Integer;
-  retranslator:TTP_Retranslator;
-  itemIndex:Integer;
-  item:TTP_RetranslatorItem;
 begin
   for retranslatorIndex:=0 to KnownRetranslators.Count-1 do
-  begin
-    retranslator:=TTP_Retranslator(KnownRetranslators.List[retranslatorIndex]);
-    itemIndex:=0;
-    while itemIndex<retranslator.list.Count do
-    begin
-      item:=TTP_RetranslatorItem(retranslator.list.List[itemIndex]);
-      if item.obj=obj then
-      begin
-        item.Free;
-        retranslator.list.delete(itemIndex);
-      end
-      else
-      begin
-        inc(itemIndex);
-      end;
+    TTP_Retranslator(KnownRetranslators.List[retranslatorIndex]).ReleaseItemsOf(obj);
+end;
+
+procedure TTP_Retranslator.Execute;
+begin
+  Retranslate;
+end;
+
+function TTP_Retranslator.Retranslate:Boolean;
+begin
+  // A property setter called by RetranslateItems may free hooked objects. Their items are then
+  // only released (see ReleaseItemsOf), so list keeps its length and every item
+  // stays valid until the loop has finished. It may also free the component that owns this
+  // retranslator; then the retranslator is only freed here, at the end (see FreeWhenDone).
+  Inc(executing);
+  try
+    RetranslateItems;
+  finally
+    Dec(executing);
+    Result:=not freeRequested;
+    if executing=0 then begin
+      if freeRequested then
+        Free
+      else if released>0 then
+        RemoveReleasedItems;
     end;
   end;
 end;
 
-procedure TTP_Retranslator.Execute;
+procedure TTP_Retranslator.FreeWhenDone;
+begin
+  if executing>0 then
+    freeRequested:=True
+  else
+    Free;
+end;
+
+procedure TTP_Retranslator.RetranslateItems;
 var
   i:integer;
-  sl:TStrings;
+  sl,strs:TStrings;
+  strsWatch:TFreeWatch;
   item:TTP_RetranslatorItem;
   newvalue:TranslatedUnicodeString;
+  curText:string;
   comp:TGnuGettextComponentMarker;
   ppi:PPropInfo;
 begin
   for i:=0 to list.Count-1 do begin
+    if freeRequested then
+      Break; // a setter has freed the component that this retranslator translates
     item:=TObject(list.items[i]) as TTP_RetranslatorItem;
+    if item.obj=nil then
+      Continue; // released: the object has been freed, and the item not yet removed
     if item.obj is TComponent then begin
       comp:=TComponent(item.obj).FindComponent('GNUgettextMarker') as TGnuGettextComponentMarker;
       if Assigned(comp) and (self<>comp.Retranslator) then begin
-        comp.Retranslator.Execute;
+        (comp.Retranslator as TTP_Retranslator).Retranslate;
         Continue;
       end;
     end;
     if item.obj is TStrings then begin
-      // Since we don't know the order of items in sl, and don't have
-      // the original .Objects[] anywhere, we cannot anticipate anything
-      // about the current sl.Strings[] and sl.Objects[] values. We therefore
-      // have to discard both values. We can, however, set the original .Strings[]
-      // value into the list and retranslate that.
+      // Translate the original lines again. If the application has not changed the lines since
+      // they were last translated, they are still in the order of the original ones and can be
+      // replaced one by one, where ReplaceLines finds that safe, so that they keep their
+      // .Objects[] and the like. Otherwise we cannot anticipate anything about the current
+      // lines and have to replace them all, which discards their .Objects[].
+      strs:=item.obj as TStrings;
+      // The lines of a list box, combo box or memo that cannot create its window now (e.g. it
+      // has been taken off its parent) cannot be read, nor BeginUpdate be called. Such a list is
+      // left as it is and stays remembered, so a later retranslation translates it again.
+      try
+        curText:=strs.Text;
+      except
+        on EInvalidOperation do
+          Continue;
+      end;
       sl:=TStringList.Create;
       try
         sl.Text:=item.OldValue;
         Instance.TranslateStrings(sl,textdomain);
-        (item.obj as TStrings).BeginUpdate;
+        strs.BeginUpdate;
         try
-          (item.obj as TStrings).Text:=sl.Text;
+          WatchFree(strsWatch, strs);
+          try
+            curText:=strs.Text;
+            if (curText<>item.TranslatedText) or not ReplaceLines(strs, sl, item.ControlSorted, strsWatch) then
+              strs.Text:=KeepTextEnding(sl.Text, curText);
+          finally
+            UnwatchFree(strsWatch);
+          end;
+          if item.obj<>nil then
+            item.TranslatedText:=strs.Text;
         finally
-          (item.obj as TStrings).EndUpdate;
+          // Setting Text or a line may free the strings: TMemo.Lines fires OnChange right away
+          // (not only in EndUpdate, as a TStringList does), and a handler may free the memo's
+          // form. The item of the strings is then released.
+          if item.obj<>nil then
+            strs.EndUpdate;
         end;
       finally
         FreeAndNil (sl);
@@ -4012,8 +5575,28 @@ begin
   end;
 end;
 
+// Removes the released items from list in one pass, keeping the order of the others.
+procedure TTP_Retranslator.RemoveReleasedItems;
+var
+  i,kept:integer;
+  item:TTP_RetranslatorItem;
+begin
+  kept:=0;
+  for i:=0 to list.Count-1 do begin
+    item:=TTP_RetranslatorItem(list.List[i]);
+    if item.obj=nil then
+      item.Free
+    else begin
+      list.List[kept]:=item;
+      Inc(kept);
+    end;
+  end;
+  list.Count:=kept;
+  released:=0;
+end;
+
 procedure TTP_Retranslator.Remember(obj: TObject; PropName: ComponentNameString;
-  OldValue: TranslatedUnicodeString);
+  OldValue: TranslatedUnicodeString; ControlSorted:Boolean);
 var
   item:TTP_RetranslatorItem;
 begin
@@ -4021,21 +5604,156 @@ begin
   item.obj:=obj;
   item.Propname:=Propname;
   item.OldValue:=OldValue;
+  // until StringsTranslated stores the translated text
+  item.TranslatedText:=OldValue;
+  item.ControlSorted:=ControlSorted;
+  Add(item);
+end;
+
+procedure TTP_Retranslator.StringsTranslated(strs:TStrings);
+var
+  i:Integer;
+  item:TTP_RetranslatorItem;
+begin
+  i:=FirstItemIndexOf(strs);
+  while (i<byObj.Count) and (TTP_RetranslatorItem(byObj.List[i]).obj=strs) do begin
+    item:=TTP_RetranslatorItem(byObj.List[i]);
+    if item.Propname='Text' then
+      item.TranslatedText:=strs.Text;
+    Inc(i);
+  end;
+end;
+
+procedure TTP_Retranslator.Add(item:TTP_RetranslatorItem);
+var
+  idx:Integer;
+begin
   list.Add(item);
+  // Appending costs nothing; only an object below the last one needs the binary search and an
+  // Insert that moves the items after it.
+  idx:=byObj.Count;
+  if (idx>0) and (PAnsiChar(TTP_RetranslatorItem(byObj.List[idx-1]).obj)>PAnsiChar(item.obj)) then
+    idx:=FirstItemIndexOf(item.obj);
+  byObj.Insert(idx, item);
 
   // As we are storing a reference to an object in our list, we must be notified
   // when that object is deleted.
   // The only way to do that for any instance of TObject is to hook into
-  // BeforeDestruction via the virtual method table.
-  HookedObjects.Proxify(obj);
+  // BeforeDestruction and FreeInstance via the virtual method table
+  // (see THookedObjects.BeforeDestructionHook and THookedObjects.FreeInstanceHook).
+  HookedObjects.Proxify(item.obj);
+end;
+
+{ TTP_PendingChanges }
+
+constructor TTP_PendingChanges.Create;
+begin
+  inherited Create;
+  // Released items stay in list until the end, since TranslateProperties iterates over it
+  // while setters free objects (see ReleaseItemsOf).
+  executing:=1;
+end;
+
+destructor TTP_PendingChanges.Destroy;
+var
+  i:Integer;
+  item:TTP_PendingItem;
+begin
+  // TranslateProperties called directly, or the special handler of a class, would otherwise
+  // leave objects hooked that nothing remembers. They are still alive: the items of freed
+  // objects have been released.
+  for i:=0 to list.Count-1 do begin
+    item:=TTP_PendingItem(list.List[i]);
+    if item.obj<>nil then
+      UnhookUnremembered(item.obj);
+  end;
+  inherited;
+end;
+
+procedure TTP_PendingChanges.Execute;
+begin
+  raise EGGProgrammingError.Create ('Internal error: the pending changes of TranslateProperties were executed as a retranslator.');
+end;
+
+procedure TTP_PendingChanges.Forget(obj:TObject);
+begin
+  ReleaseItemsOf(obj);
+  UnhookUnremembered(obj);
+end;
+
+procedure TTP_PendingChanges.UnhookUnremembered(obj:TObject);
+var
+  idx:Integer;
+begin
+  // Find first: it is cheaper, and for an object with several items, only the first one finds
+  // it still hooked.
+  if HookedObjects.Find(obj, idx) and not HasItemsElsewhere(obj) then begin
+    HookedObjects.Delete(idx);
+    HookedObjects.Unproxify(obj);
+  end;
+end;
+
+procedure TTP_PendingChanges.AddChange(obj:TObject; Kind:TTP_PendingKind;
+  const PropName:ComponentNameString; const OldValue,NewValue:TranslatedUnicodeString;
+  Handler:TTranslator; ControlSorted:Boolean);
+var
+  item:TTP_PendingItem;
+begin
+  item:=TTP_PendingItem.Create;
+  item.obj:=obj;
+  item.Propname:=PropName;
+  item.Kind:=Kind;
+  item.OldValue:=OldValue;
+  item.NewValue:=NewValue;
+  item.Handler:=Handler;
+  item.ControlSorted:=ControlSorted;
+  Add(item);
+end;
+
+// Returns True if a retranslator, or the changes of another TranslateProperties, have items for
+// obj, so that it must stay hooked.
+function TTP_PendingChanges.HasItemsElsewhere(obj:TObject):Boolean;
+var
+  i,idx:Integer;
+  other:TTP_Retranslator;
+begin
+  // Newest first, since the newest one usually has the items: the retranslator of the running
+  // TranslateComponent has been created just before this list (in a nested call, the newest is
+  // the outer call's list of changes). The order only affects the speed.
+  for i:=KnownRetranslators.Count-1 downto 0 do begin
+    other:=TTP_Retranslator(KnownRetranslators.List[i]);
+    if other<>Self then begin
+      idx:=other.FirstItemIndexOf(obj);
+      if (idx<other.byObj.Count) and (TTP_RetranslatorItem(other.byObj.List[idx]).obj=obj) then begin
+        Result:=True;
+        Exit;
+      end;
+    end;
+  end;
+  Result:=False;
 end;
 
 { TGnuGettextComponentMarker }
 
 destructor TGnuGettextComponentMarker.Destroy;
 begin
-  FreeAndNil (Retranslator);
+  // The marker is freed with its component, which a property setter may do while the
+  // retranslator runs.
+  // Only TP_CreateRetranslator fills Retranslator, so the hard cast is safe, and unlike "as"
+  // it cannot raise in a destructor.
+  if Assigned(Retranslator) then
+    TTP_Retranslator(Retranslator).FreeWhenDone;
+  Retranslator:=nil;
   inherited;
+end;
+
+procedure TGnuGettextComponentMarker.Notification(AComponent:TComponent; Operation:TOperation);
+begin
+  inherited;
+  // Once inserted, the marker is also told about every component that leaves its owner.
+  if (Operation=opRemove) and (AComponent<>nil) and (AComponent=Translating)
+    and (csDestroying in AComponent.ComponentState) then
+    TTP_Retranslator(Retranslator).componentFreed:=True;
 end;
 
 { THook }
@@ -4187,11 +5905,12 @@ end;
 constructor TMoFile.Create(const filename: FilenameString;
                            const Offset: int64; Size: int64;
                            const xUseMemoryMappedFiles: Boolean;
-                           const ResName: string);
+                           const ResName, ResType: string);
 var
   i:cardinal;
   nn:integer;
   mofile:TStream;
+  found:boolean;
 begin
   if sizeof(i) <> 4 then
     raise EGGProgrammingError.Create('TDomain in gnugettext is written for an architecture that has 32 bit integers.');
@@ -4206,8 +5925,13 @@ begin
 
 {$IFDEF dx_SupportsResources}
   if ResName <> '' then begin
+    // A resource is always read into memory, never mapped, so Destroy must free it with FreeMem
+    FUseMemoryMappedFiles := False;
     // Read the whole file into memory
-    mofile:=TResourceStream.Create(HInstance, ResName, RT_RCDATA);
+    if ResType = '' then
+      mofile:=TResourceStream.Create(HInstance, ResName, RT_RCDATA)
+    else
+      mofile:=TResourceStream.Create(HInstance, ResName, PChar(ResType));
     try
       size := mofile.Size;
       Getmem (momemoryHandle, size);
@@ -4272,10 +5996,14 @@ begin
   end;
   startindex := startindex shr 1;
   startstep := startindex shr 1;
+
+  // The plural rule of the header (the translation of the empty msgid)
+  FPluralRule := ParsePluralForms(gettext('', found));
 end;
 
 destructor TMoFile.Destroy;
 begin
+  FreeAndNil(FPluralRule);
   if FUseMemoryMappedFiles then
   begin
     UnMapViewOfFile (momemoryHandle);
@@ -4298,6 +6026,8 @@ var
   msgidptr,a,b:PAnsiChar;
   abidx:integer;
   size, msgidsize:integer;
+  singularfound:boolean;
+  j:integer;
 begin
   found:=false;
   msgidptr:=PAnsiChar(msgid);
@@ -4325,7 +6055,12 @@ begin
       inc (a);
       inc (b);
     end;
-    if CompareResult=0 then
+    // The msgid of an entry with plural forms is stored as singular#0plural. A lookup of the
+    // singular alone finds it too, as with GNU gettext, and gets the first translation: the
+    // extractor makes one entry of a msgid used both without and with a plural form. msgfmt
+    // sorts the entries by the singular, so this does not upset the binary search.
+    singularfound:=(CompareResult=0) and (msgidsize<size) and (b^=#0);
+    if (CompareResult=0) and not singularfound then
       CompareResult:=msgidsize-size;
     if CompareResult=0 then begin  // msgid=s
       // Found the msgid
@@ -4333,6 +6068,13 @@ begin
       offset:=CardinalInMem (momemory,pos+4);
       size:=CardinalInMem (momemory,pos);
       SetString (Result,momemory+offset,size);
+      if singularfound then begin
+        // only the first translation, up to the #0 (a byte scan, since Result is UTF-8)
+        j:=1;
+        while (j<=Length(Result)) and (Result[j]<>#0) do
+          Inc(j);
+        SetLength(Result,j-1);
+      end;
       found:=True;
       break;
     end;
@@ -4368,7 +6110,70 @@ begin
   Result:=getClassData(obj.ClassType);
 end;
 
-function GetBeforeDestructionVmtAddress(AClass: TClass): PPointer; overload;
+// Returns the size of the class data of aClass that a proxy class must copy: the header from
+// vmtSelfPtr on and the virtual method pointers after it. Delphi stores the RTTI tables and the
+// class name after the virtual methods, so the lowest of them that lies after the class marks the
+// end. C++Builder (Win64) may store them elsewhere, even below the class data, and other data
+// before the next one. So the virtual methods also end at the first entry that is not the
+// address of executable code.
+function getClassDataSize(aClass:TClass):Integer;
+const
+  TableOffsets:array[0..7] of Integer=(vmtIntfTable,vmtAutoTable,vmtInitTable,vmtTypeInfo,
+    vmtFieldTable,vmtMethodTable,vmtDynamicTable,vmtClassName);
+var
+  vmtStart,vmtEnd,table:NativeUInt;
+  i:Integer;
+  {$ifdef MSWINDOWS}
+  slot,code,codeStart,codeEnd:NativeUInt;
+  mbi:TMemoryBasicInformation;
+  {$endif}
+begin
+  vmtStart:=NativeUInt(aClass);
+  vmtEnd:=0;
+  for i:=Low(TableOffsets) to High(TableOffsets) do begin
+    table:=NativeUInt(PPointer(PAnsiChar(aClass)+TableOffsets[i])^);
+    if (table>vmtStart) and ((vmtEnd=0) or (table<vmtEnd)) then
+      vmtEnd:=table;
+  end;
+  {$ifdef MSWINDOWS}
+  codeStart:=0;
+  codeEnd:=0;
+  slot:=vmtStart;
+  while (vmtEnd=0) or (slot<vmtEnd) do begin
+    code:=NativeUInt(PPointer(slot)^);
+    if (code<codeStart) or (code>=codeEnd) then begin
+      if (VirtualQuery(Pointer(code),mbi,SizeOf(mbi))<>SizeOf(mbi)) or (mbi.State<>MEM_COMMIT) or
+         (mbi.Protect and (PAGE_EXECUTE or PAGE_EXECUTE_READ or PAGE_EXECUTE_READWRITE or PAGE_EXECUTE_WRITECOPY)=0) then
+        Break;
+      codeStart:=NativeUInt(mbi.BaseAddress);
+      codeEnd:=codeStart+mbi.RegionSize;
+    end;
+    Inc(slot,SizeOf(Pointer));
+  end;
+  vmtEnd:=slot;
+  {$else}
+  if vmtEnd=0 then
+    raise EGGProgrammingError.Create('Cannot determine the size of the VMT of '+aClass.ClassName);
+  {$endif}
+  Result:=Integer(vmtEnd-vmtStart)-vmtSelfPtr;
+end;
+
+// The two functions below take AClass from the register of the first argument: EAX with the
+// register calling convention of 32-bit x86, RCX on Win64. Other targets are not supported. On
+// 64-bit Linux or macOS the first argument is in RDI, so they would compute the address from
+// whatever RCX holds and the hook would be written to that address; for other CPUs the asm
+// block would be empty. Stop the compilation rather than corrupt memory at runtime.
+{$IFDEF CPUX64}
+  {$IFNDEF MSWINDOWS}
+    {$MESSAGE ERROR 'gnugettext: hooking translated objects (THookedObjects) is only implemented for 32-bit x86 and Win64'}
+  {$ENDIF}
+{$ELSE}
+  {$IFNDEF CPU386}
+    {$MESSAGE ERROR 'gnugettext: hooking translated objects (THookedObjects) is only implemented for 32-bit x86 and Win64'}
+  {$ENDIF}
+{$ENDIF}
+
+function GetBeforeDestructionVmtAddress(AClass: TClass): PPointer;
 asm
   {$IFDEF CPU386}
   lea eax, eax + VMTOFFSET TObject.BeforeDestruction
@@ -4378,29 +6183,94 @@ asm
   {$ENDIF CPUx64}
 end;
 
-procedure THookedObjects.BeforeDestructionHook;
-type
-  TOriginalBeforeDestruction = procedure of object;
+function GetFreeInstanceVmtAddress(AClass: TClass): PPointer;
+asm
+  {$IFDEF CPU386}
+  lea eax, eax + VMTOFFSET TObject.FreeInstance
+  {$ENDIF CPU386}
+  {$IFDEF CPUx64}
+  lea rax, rcx + VMTOFFSET TObject.FreeInstance
+  {$ENDIF CPUx64}
+end;
+
+// Called by the hooks below when a hooked object is being destroyed: removes it from
+// HookedObjects and from all retranslators and gives it back its original class.
+// Both BeforeDestruction and FreeInstance are hooked, because neither is called in all cases:
+// - BeforeDestruction is not called if the constructor raises an exception (in Delphi 6 and 7
+//   also not if AfterConstruction raises one), but the memory is freed anyway. The object would
+//   then stay in HookedObjects and Unproxify would later write to freed memory.
+// - FreeInstance is not called if the destructor raises an exception. The memory is then not
+//   freed, but the object has been destroyed, and a retranslator would later set properties of
+//   it, running its setters against freed sub-objects.
+// Since the first hook to run restores the original class, the other one is not called any
+// more, and the original BeforeDestruction or FreeInstance runs with the class the object was
+// created as. FreeInstance must not run with the proxy class: the proxy class has a copy of the
+// original's InitTable, so CleanupInstance would finalize the managed fields of the original
+// class twice, and FreeInstance overrides would see the wrong ClassType.
+procedure ReleaseDestroyedHookedObject(obj: TObject);
 var
-  method:TMethod;
+  idx:Integer;
+  watch:PFreeWatch;
+begin
+  // HookedObjects and KnownRetranslators always exist here: the hooks only run for proxified
+  // objects, THookedObjects.Destroy unproxifies every object it still holds, and
+  // KnownRetranslators is freed after HookedObjects.
+  if HookedObjects.Find(obj, idx) then
+    HookedObjects.Delete(idx);
+  RemoveFromKnowRetranslators(obj);
+  watch:=FreeWatches;
+  while watch<>nil do begin
+    if watch^.obj=obj then
+      watch^.freed:=True;
+    watch:=watch^.next;
+  end;
+  HookedObjects.Unproxify(obj);
+end;
+
+procedure THookedObjects.BeforeDestructionHook;
 begin
   // NOTE: this method is declared inside THookedObjects to have access
   // to Self, but because it is used as a hook for other classes' BeforeDestruction,
   // Self will not be an instance of THookedObjects but one of the hooked class.
 
-  // remove ourselves from known retranslators
-  RemoveFromKnowRetranslators(Self);
+  ReleaseDestroyedHookedObject(Self);
 
-  // call the inherited BeforeDestruction
-  // we must do it via the parent class type because simply writing
-  // inherited BeforeDestruction will be resolved at compile time to
-  // TObject.BeforeDestruction which is not what we want
-  method.Code:=GetBeforeDestructionVmtAddress(getClassData(ClassType)^.Parent^)^;
-  method.Data:=Self;
-  TOriginalBeforeDestruction(method);
+  // Self has its original class again, so this virtual call reaches the original
+  // BeforeDestruction.
+  BeforeDestruction;
+end;
 
-  // Remove from hooked objects (Remember, Self is not a THookedObjects instance)
-  HookedObjects.Remove(Self);
+function THookedObjects.GetBeforeDestructionHookAddress: Pointer;
+type
+  TBeforeDestructionHook=procedure of object;
+var
+  m:TBeforeDestructionHook;
+begin
+  m:=BeforeDestructionHook;
+  Result:=TMethod(m).Code;
+end;
+
+procedure THookedObjects.FreeInstanceHook;
+begin
+  // NOTE: this method is declared inside THookedObjects to have access
+  // to Self, but because it is used as a hook for other classes' FreeInstance,
+  // Self will not be an instance of THookedObjects but one of the hooked class.
+
+  ReleaseDestroyedHookedObject(Self);
+
+  // Self has its original class again, so this virtual call reaches the original
+  // FreeInstance.
+  FreeInstance;
+end;
+
+function THookedObjects.GetFreeInstanceHookAddress: Pointer;
+type
+  TFreeInstanceHook=procedure of object;
+var
+  m:TFreeInstanceHook;
+begin
+  m:=FreeInstanceHook;
+  Result:=TMethod(m).Code;
 end;
 
 constructor THookedObjects.Create;
@@ -4424,14 +6294,23 @@ begin
   inherited Destroy;
 end;
 
-function THookedObjects.GetBeforeDestructionHookAddress: Pointer;
-type
-  TBeforeDestructionHook=procedure of object;
+// Returns whether obj is in the list, and in Index its position or where it would be inserted.
+// TTP_Retranslator.FirstItemIndexOf does the same binary search; keep the two in step.
+function THookedObjects.Find(obj:TObject; var Index:Integer):Boolean;
 var
-  m:TBeforeDestructionHook;
+  lo,hi,mid:Integer;
 begin
-  m:=BeforeDestructionHook;
-  Result:=TMethod(m).Code;
+  lo:=0;
+  hi:=Count;
+  while lo<hi do begin
+    mid:=(lo+hi) shr 1;
+    if PAnsiChar(List[mid])<PAnsiChar(obj) then
+      lo:=mid+1
+    else
+      hi:=mid;
+  end;
+  Index:=lo;
+  Result:=(lo<Count) and (List[lo]=Pointer(obj));
 end;
 
 function THookedObjects.findInterceptorClassData(aClass:TClass):Pointer;
@@ -4467,27 +6346,26 @@ var
   proxyClass:TClass;
   proxyClassData:Pointer;
   objClassData:PProxyClassData;
-  size,classOfs:Integer;
-  beforeDestructionVmtAddr:PPointer;
+  size,origSize,classOfs:Integer;
   hookedClassNameLength:Cardinal;
+  idx:Integer;
 begin
-  if IndexOf(obj)<0 then
+  if not Find(obj, idx) then
   begin
     classOfs:=-vmtSelfPtr;
     proxyClassData:=findInterceptorClassData(obj.ClassType);
     if proxyClassData=nil then
     begin
-      // According to Allen Bauer, we know that the ClassName is stored right after the
-      // virtual method pointers.
-      // So to figure out the size, we take the difference between the start of the VMT
-      // and the location of ClassName.
-      // See the following link for reference:
+      // The proxy gets a copy of the original class data (header and virtual method pointers),
+      // followed by room for the class name with the '!dx' suffix and a trailing #0.
+      // See the following link for the structure of the VMT:
       // http://stackoverflow.com/questions/760513/where-can-i-find-information-on-the-structure-of-the-delphi-vmt
       objClassData:=getClassData(obj.ClassType);
+      origSize:=getClassDataSize(obj.ClassType);
       hookedClassNameLength:=Length(objClassData.ClassName^)+3;
       if hookedClassNameLength>255 then
         hookedClassNameLength:=255;
-      size:=NativeUInt(objClassData.ClassName)-NativeUInt(objClassData)+hookedClassNameLength+2;
+      size:=origSize+Integer(hookedClassNameLength)+2;
 
       proxyClassData:=AllocMem(size);
       interceptorClassDatas.Add(proxyClassData);
@@ -4497,24 +6375,26 @@ begin
       // Copy everything from the original class data then do the following adjustments:
       // - Parent points to the address of the original data SelfPtr.
       // - SelfPtr points to ourselves
-      // - ClassName points at the end of our structure to respect compiler layout (see above)
+      // - ClassName points at the room reserved after the copy
       // - ClassName gets a suffix as it helps when debugging
-      System.Move(objClassData^, proxyClassData^, size);
+      System.Move(objClassData^, proxyClassData^, origSize);
       PProxyClassData(proxyClassData)^.Parent:=@(objClassData^.SelfPtr);
       PProxyClassData(proxyClassData)^.SelfPtr:=proxyClass;
 {$IFDEF dx_ChangeProxyClassname}
-      PProxyClassData(proxyClassData)^.ClassName:=PShortString(PAnsiChar(proxyClassData)+size-hookedClassNameLength-2);
+      PProxyClassData(proxyClassData)^.ClassName:=PShortString(PAnsiChar(proxyClassData)+origSize);
+      System.Move(objClassData^.ClassName^,PProxyClassData(proxyClassData)^.ClassName^,Length(objClassData^.ClassName^)+1);
       SetLength(PProxyClassData(proxyClassData)^.ClassName^,hookedClassNameLength);
       System.Move(AnsiString('!dx'#0),(PAnsiChar(PProxyClassData(proxyClassData)^.ClassName)+hookedClassNameLength+1-3)^,4);
 {$ENDIF}
 
-      // Place our BeforeDestruction virtual method in the metaclass VMT
-      beforeDestructionVmtAddr:=GetBeforeDestructionVmtAddress(proxyClass);
-      beforeDestructionVmtAddr^:=GetBeforeDestructionHookAddress;
+      // Place our BeforeDestruction and FreeInstance virtual methods in the metaclass VMT
+      GetBeforeDestructionVmtAddress(proxyClass)^:=GetBeforeDestructionHookAddress;
+      GetFreeInstanceVmtAddress(proxyClass)^:=GetFreeInstanceHookAddress;
 
       {$ifdef dx_has_VclThemes}
       // As we replace the metaclass for the object, the style engine will not
       // know about our new metaclass, and thus we must tell it it exists.
+      // (Only up to Delphi XE7, see where dx_has_VclThemes is defined.)
       if TCustomStyleEngineAccess.RegisteredStyleHooks.ContainsKey(obj.ClassType) and
          not TCustomStyleEngineAccess.RegisteredStyleHooks.ContainsKey(proxyClass) then
         TCustomStyleEngine.RegisterStyleHook(proxyClass, TCustomStyleEngineAccess.RegisteredStyleHooks[obj.ClassType].Last);
@@ -4526,8 +6406,18 @@ begin
     end;
 
     PPointer(obj)^:=proxyClass;
-    Add(obj);
+    Insert(idx, obj);
   end;
+end;
+
+function THookedObjects.OriginalClass(obj:TObject):TClass;
+var
+  idx:Integer;
+begin
+  if Find(obj, idx) then
+    Result:=getClassData(obj)^.Parent^
+  else
+    Result:=obj.ClassType;
 end;
 
 procedure THookedObjects.Unproxify(obj:TObject);
@@ -4638,10 +6528,11 @@ end;
 {$IFDEF dx_SupportsResources}
 { TResourceFileInfo }
 
-constructor TResourceFileInfo.Create(const _ResourceName: string);
+constructor TResourceFileInfo.Create(const _ResourceName, _ResourceType: string);
 begin
   inherited Create;
   ResourceName := _ResourceName;
+  ResourceType := _ResourceType;
 end;
 {$ENDIF dx_SupportsResources}
 
@@ -4736,5 +6627,6 @@ finalization
   FreeAndNil (HookShortCutToText);
 {$endif dx_German_Delphi_fix}
 
+{$ENDIF}
 end.
 

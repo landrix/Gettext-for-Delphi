@@ -17,6 +17,7 @@ var
 begin
   AddDomainForResourceString('bla');
 
+  English := nil;
   German := nil;
   French := nil;
   try
@@ -40,6 +41,7 @@ begin
 
     readln;
   finally
+    English.Free();
     German.Free();
     French.Free();
   end;

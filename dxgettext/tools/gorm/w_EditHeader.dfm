@@ -214,6 +214,7 @@ object f_EditHeader: Tf_EditHeader
     Width = 153
     Height = 21
     TabOrder = 10
+    OnChange = cmb_LanguageChange
   end
   object ilOpenFile: TImageList
     Left = 56

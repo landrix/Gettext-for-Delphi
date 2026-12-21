@@ -1543,7 +1543,7 @@ msgstr "&Evaluer"
 #. SocketForm..MainMenu1..miPorts..miExit..Caption
 #: ScktMain.dfm:369
 msgid "&Exit"
-msgstr "&Connexions"
+msgstr "&Quitter"
 
 #. TreeViewItems..PropGroupBox..Label5..Caption
 #: NodeEdit.dfm:154

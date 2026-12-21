@@ -3,7 +3,7 @@ object FormPreferences: TFormPreferences
   Top = 141
   BorderStyle = bsDialog
   Caption = 'Preferences'
-  ClientHeight = 621
+  ClientHeight = 669
   ClientWidth = 577
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -26,7 +26,7 @@ object FormPreferences: TFormPreferences
   end
   object ButtonOK: TButton
     Left = 416
-    Top = 584
+    Top = 632
     Width = 75
     Height = 25
     Caption = '&OK'
@@ -36,7 +36,7 @@ object FormPreferences: TFormPreferences
   end
   object ButtonCancel: TButton
     Left = 496
-    Top = 584
+    Top = 632
     Width = 75
     Height = 25
     Cancel = True
@@ -194,7 +194,7 @@ object FormPreferences: TFormPreferences
     Left = 288
     Top = 494
     Width = 281
-    Height = 83
+    Height = 131
     Caption = '  Save settings  '
     TabOrder = 8
     object ed_WrapLinesAfter: TEdit
@@ -234,6 +234,42 @@ object FormPreferences: TFormPreferences
       Caption = 'Use gettext default formatting'
       TabOrder = 0
       OnClick = cb_UseGetTextDefaultFormattingClick
+    end
+    object l_msgcatexe: TLabel
+      Left = 16
+      Top = 80
+      Width = 118
+      Height = 13
+      Caption = 'Path to msgcat.exe tool'
+    end
+    object ed_msgcatexe: TButtonedEdit
+      Left = 16
+      Top = 96
+      Width = 185
+      Height = 21
+      Hint = 
+        'Used for the gettext default formatting. If empty, Gorm looks nex' +
+        't to msgfmt.exe, next to Gorm.exe and on the PATH.'
+      Images = ilOpenFile
+      ParentShowHint = False
+      RightButton.DisabledImageIndex = 1
+      RightButton.ImageIndex = 0
+      RightButton.Visible = True
+      ShowHint = True
+      TabOrder = 4
+      OnRightButtonClick = ed_msgcatexeRightButtonClick
+    end
+    object b_CheckMsgCat: TButton
+      Left = 207
+      Top = 95
+      Width = 58
+      Height = 23
+      Caption = 'Check'
+      Hint = 'Checks whether Gorm finds msgcat.exe with these settings.'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 5
+      OnClick = b_CheckMsgCatClick
     end
   end
   object groupTranslationMemory: TGroupBox

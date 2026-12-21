@@ -5,11 +5,11 @@ interface
 
 // Return the English name of the language specified as 2 or 5 char
 // language codes, e.g. 'en' or 'en_GB'.
-function getlanguagename(langcode:string):string;
+function getlanguagename(const langcode:string):string;
 
 implementation
 
-function getlanguagename(langcode:string):string;
+function getlanguagename(const langcode:string):string;
 begin
   if langcode='aa' then Result:='Afar' else
   if langcode='ab' then Result:='Abkhazian' else

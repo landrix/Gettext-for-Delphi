@@ -102,7 +102,7 @@ begin
     for i:=Dirs.Count-1 downto 0 do
     begin
       if (((Method and pmRemoveSubdirsAlso) > 0) and (pos(uppercase(DirName)+'\', uppercase(Dirs.Strings[i])) = 1)) or
-         (((Method and (pmRemove) or (pmRemoveSubdirsAlso)) > 0) and (uppercase(DirName) = uppercase(Dirs.Strings[i])))
+         (((Method and (pmRemove or pmRemoveSubdirsAlso)) > 0) and (uppercase(DirName) = uppercase(Dirs.Strings[i])))
       then
         Dirs.Delete(i);
     end;
@@ -272,8 +272,10 @@ end; // ModifyPathNT
 { Main function: Modify path }
 function ModifyPath(Path: string; Method, Scope: integer): integer;
 begin
+  result := mpOK;
+
   // Check if both add and remove has been specified (= error!)
-  if (Method and (pmAddToBeginning or pmAddToEnd) and (pmRemove or pmRemoveSubdirsAlso)) > 0 then
+  if ((Method and (pmAddToBeginning or pmAddToEnd)) > 0) and ((Method and (pmRemove or pmRemoveSubdirsAlso)) > 0) then
   begin
     result := mpBothAddAndRemove;
     Exit;
@@ -284,10 +286,10 @@ begin
 
   // Test if Win9x
   if InstallOnThisVersion('4,0','0,0') = irInstall then
-    ModifyPath9x(Path, Method);
+    result := ModifyPath9x(Path, Method);
 
   // Test if WinNT, 2000 or XP
   if InstallOnThisVersion('0,4','0,0') = irInstall then
-    ModifyPathNT(Path, Method, Scope);
+    result := ModifyPathNT(Path, Method, Scope);
 end; // ModifyPath
 

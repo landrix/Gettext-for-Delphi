@@ -263,6 +263,9 @@ begin
   ed_BasePath.Text := GetPoHeaderEntry(Header, PO_HEADER_Poedit_BasePath);
 
   FForceLanguageInput := _ForceLanguageInput;
+  // the language is what the user has to enter
+  if FForceLanguageInput then
+    ActiveControl := e_Language;
 end;
 
 end.

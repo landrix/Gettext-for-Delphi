@@ -15,6 +15,14 @@ function GetSettingStartupOpenFilename:string;
 function GetSettingApplicationExeFilename:string;
 function GetSettingApplicationMoFilename:string;
 function GetSettingApplicationMsgFmtExe: string;
+function GetSettingApplicationMsgCatExe: string;
+///<summary>
+/// Gives the msgcat.exe to use for the gettext default formatting.
+/// @param MsgCatPath is the path to msgcat.exe set in the preferences
+/// @param MsgFmtPath is the path to msgfmt.exe set in the preferences
+/// @returns MsgCatPath if it is set, else the msgcat.exe next to MsgFmtPath if there is one,
+///          else 'msgcat.exe', which Windows searches </summary>
+function ResolveMsgCatExe(const _MsgCatPath, _MsgFmtPath: string): string;
 function GetSettingApplicationExternalEditorFilename: string;
 function GetSettingApplicationExternalEditorUseLineNumbers: boolean;
 function GetSettingSaveWrapAfter: integer;
@@ -171,6 +179,25 @@ end;
 function GetSettingApplicationMsgFmtExe: string;
 begin
   Result:=GetSettingString ('Application','MsgFmtExe');
+end;
+
+function GetSettingApplicationMsgCatExe: string;
+begin
+  Result:=GetSettingString ('Application','MsgCatExe');
+end;
+
+function ResolveMsgCatExe(const _MsgCatPath, _MsgFmtPath: string): string;
+var
+  Dir: string;
+begin
+  Result := Trim(_MsgCatPath);
+  if Result <> '' then
+    Exit;
+  Dir := ExtractFilePath(Trim(_MsgFmtPath));
+  if (Dir <> '') and FileExists(Dir + 'msgcat.exe') then
+    Result := Dir + 'msgcat.exe'
+  else
+    Result := 'msgcat.exe';
 end;
 
 function GetSettingApplicationExternalEditorFilename: string;

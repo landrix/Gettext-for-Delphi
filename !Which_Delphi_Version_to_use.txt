@@ -1,2 +1,25 @@
-Most of the projects require a unicode enabled version of Delphi.
-The dproj files currently are for Delphi XE.
+The tools need Delphi XE or later. Older versions lack Unicode support and
+units that the tools use.
+
+The project files (.dproj) are in the format of Delphi 11. MSBuild of Delphi
+XE8 and later builds them without changes.
+
+Delphi XE to XE7 need settings that the project files cannot contain, because
+they would break the newer versions:
+
+* Unit aliases for units that these versions do not have yet. In the IDE they
+  go to Project Options, Delphi Compiler, Unit aliases (do not commit them):
+    System.UITypes=Types       Delphi XE only
+    System.Actions=ActnList    Delphi XE and XE2
+    System.JSON=DBXJSON        Delphi XE to XE5
+    System.ImageList=ImgList   Delphi XE to XE7
+  What the tools use from System.UITypes is in Controls and Dialogs in
+  Delphi XE, so that alias only needs some harmless unit. Each uses entry
+  concerned has a comment that names its alias.
+* With MSBuild, Delphi XE to XE4 also need /p:DCC_DebugInformation=false,
+  because they want a Boolean where the project files have 0.
+
+dxgettext-packages\dxgettext\compile.cmd, which builds the release, passes
+these settings to MSBuild itself. It uses the oldest Delphi from XE on that is
+installed, because the executables of newer versions may not run on Windows XP
+(those of Delphi 13 do not).

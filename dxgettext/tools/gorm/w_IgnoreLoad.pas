@@ -16,7 +16,8 @@ uses
   ExtCtrls,
   ImgList,
   u_dzVclUtils,
-  System.UITypes, System.ImageList;
+  System.UITypes, // If you get a compile error here, add System.UITypes=Types to the project's unit aliases.
+  System.ImageList; // If you get a compile error here, add System.ImageList=ImgList to the project's unit aliases.
 
 type
   TButtonedEdit = class(TdzButtonedEdit)
